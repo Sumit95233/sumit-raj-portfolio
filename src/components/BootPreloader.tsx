@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -265,14 +265,14 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
           onRevealRef.current();
         }
         setExiting(true);
-      }, 1250);
+      }, 850);
       const t2 = window.setTimeout(() => {
         if (!completedRef.current) {
           completedRef.current = true;
           onCompleteRef.current();
         }
         setUnmounted(true);
-      }, 1700);
+      }, 1150);
       return () => {
         window.clearTimeout(t1);
         window.clearTimeout(t2);
@@ -350,7 +350,27 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
       )
     );
     flareMesh.position.z = -0.18;
-    reactor.add(flareMesh);
+    const crossFlareUniforms = {
+      uIntensity: { value: 0 },
+      uColorA: { value: new THREE.Color(p.secondary) },
+      uColorB: { value: new THREE.Color(p.accent) },
+    };
+    const crossFlareMesh = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(14.5, 1.85)),
+      track(
+        new THREE.ShaderMaterial({
+          vertexShader: FLARE_VERT,
+          fragmentShader: FLARE_FRAG,
+          uniforms: crossFlareUniforms,
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        })
+      )
+    );
+    crossFlareMesh.rotation.z = 0.46;
+    crossFlareMesh.position.z = -0.2;
+    reactor.add(flareMesh, crossFlareMesh);
 
     // 2. Subtle Precision Energy Halo Disc
     const haloUniforms = {
@@ -536,7 +556,24 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
     const hexGateA = makePolyGate(6, 4.05, p.primary, 0.55);
     const hexGateB = makePolyGate(6, 4.58, p.secondary, 0.38);
     hexGateB.rotation.z = Math.PI / 6;
-    reactor.add(triGate, hexGateA, hexGateB);
+    // 16 outer precision compass ticks orbiting outside hex frame
+    const compassGroup = new THREE.Group();
+    const compassTicks = new THREE.InstancedMesh(
+      track(new THREE.BoxGeometry(0.025, 0.3, 0.02)),
+      track(new THREE.MeshBasicMaterial({ color: p.core, transparent: true, opacity: 0.65 })),
+      16
+    );
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      dummy.position.set(Math.cos(a) * 4.32, Math.sin(a) * 4.32, 0);
+      dummy.rotation.set(0, 0, a - Math.PI / 2);
+      dummy.scale.set(1, i % 4 === 0 ? 1.8 : 0.8, 1);
+      dummy.updateMatrix();
+      compassTicks.setMatrixAt(i, dummy.matrix);
+    }
+    compassTicks.instanceMatrix.needsUpdate = true;
+    compassGroup.add(compassTicks);
+    reactor.add(triGate, hexGateA, hexGateB, compassGroup);
 
     // 7. Three Razor-Thin Expanding Shockwave Rings
     const makeShockwave = (color: number) => {
@@ -607,7 +644,7 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
     );
 
     // 9. 280 HDR Hyperspace Warp Laser Streaks
-    const streakCount = 280;
+    const streakCount = 340;
     const streakPos = new Float32Array(streakCount * 6);
     const streakCol = new Float32Array(streakCount * 6);
     const streakMeta = Array.from({ length: streakCount }, () => {
@@ -617,7 +654,7 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
         x: Math.cos(a) * r,
         y: Math.sin(a) * r,
         z: -62 + Math.random() * 76,
-        speed: 20 + Math.random() * 34,
+        speed: 26 + Math.random() * 44,
         baseLen: 1.5 + Math.random() * 2.5,
         tint: Math.floor(Math.random() * 3),
       };
@@ -673,56 +710,56 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
       const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
 
       if (skipRef.current) {
-        skipSpeedBoost = 5.5;
-        if (elapsed < 1.15) elapsed = 1.15;
+        skipSpeedBoost = 6.0;
+        if (elapsed < 0.76) elapsed = 0.76;
       }
       elapsed += dt * skipSpeedBoost;
 
-      const tWake = easeOutCubic(seg(elapsed, 0.0, 0.52));
-      const tAssemble = easeOutQuint(seg(elapsed, 0.14, 1.08));
-      const tBlades = easeOutBack(seg(elapsed, 0.25, 1.06));
-      const tHex = easeOutCubic(seg(elapsed, 0.32, 1.12));
-      const tCharge = easeInCubic(seg(elapsed, 1.12, 1.72));
-      const tIris = easeInCubic(seg(elapsed, 1.32, 1.98));
+      const tWake = easeOutCubic(seg(elapsed, 0.0, 0.32));
+      const tAssemble = easeOutQuint(seg(elapsed, 0.06, 0.66));
+      const tBlades = easeOutBack(seg(elapsed, 0.12, 0.64));
+      const tHex = easeOutCubic(seg(elapsed, 0.16, 0.68));
+      const tCharge = easeInCubic(seg(elapsed, 0.64, 1.06));
+      const tIris = easeInCubic(seg(elapsed, 0.8, 1.28));
 
-      const rawPct = Math.min(100, Math.round(seg(elapsed, 0.0, 1.52) * 100));
+      const rawPct = Math.min(100, Math.round(seg(elapsed, 0.0, 0.94) * 100));
       if (rawPct !== lastPct) {
         lastPct = rawPct;
         if (pctRef.current) pctRef.current.textContent = `${rawPct}%`;
         if (progressBarRef.current) progressBarRef.current.style.width = `${rawPct}%`;
       }
-      const phaseIdx = elapsed < 0.42 ? 0 : elapsed < 0.96 ? 1 : elapsed < 1.32 ? 2 : 3;
+      const phaseIdx = elapsed < 0.28 ? 0 : elapsed < 0.58 ? 1 : elapsed < 0.84 ? 2 : 3;
       if (phaseIdx !== lastPhase && phaseTextRef.current) {
         lastPhase = phaseIdx;
         phaseTextRef.current.textContent = PHASE_LABELS[phaseIdx];
       }
 
       if (titleWrapRef.current) {
-        const titleIn = easeOutCubic(seg(elapsed, 0.16, 0.72));
-        const titleFadeOut = 1 - easeInCubic(seg(elapsed, 1.44, 1.74));
-        const trackEm = 0.4 - easeOutQuint(seg(elapsed, 0.16, 1.06)) * 0.24;
+        const titleIn = easeOutCubic(seg(elapsed, 0.08, 0.42));
+        const titleFadeOut = 1 - easeInCubic(seg(elapsed, 0.92, 1.16));
+        const trackEm = 0.42 - easeOutQuint(seg(elapsed, 0.08, 0.66)) * 0.26;
         titleWrapRef.current.style.opacity = String(titleIn * titleFadeOut);
         titleWrapRef.current.style.letterSpacing = `${trackEm}em`;
-        titleWrapRef.current.style.transform = `translate3d(0, ${(1 - titleIn) * 14 - tCharge * 10}px, 0)`;
+        titleWrapRef.current.style.transform = `translate3d(0, ${(1 - titleIn) * 12 - tCharge * 10}px, 0)`;
       }
       if (sweepLineRef.current) {
-        const sw = easeOutQuint(seg(elapsed, 0.26, 1.18));
+        const sw = easeOutQuint(seg(elapsed, 0.14, 0.72));
         sweepLineRef.current.style.transform = `scaleX(${sw})`;
-        sweepLineRef.current.style.opacity = String(0.35 + sw * 0.65);
+        sweepLineRef.current.style.opacity = String(0.45 + sw * 0.55);
       }
 
       if (flashRef.current) {
-        const peak = Math.sin(seg(elapsed, 1.42, 1.88) * Math.PI);
-        flashRef.current.style.opacity = String(Math.max(0, peak * 0.34));
+        const peak = Math.sin(seg(elapsed, 0.86, 1.22) * Math.PI);
+        flashRef.current.style.opacity = String(Math.max(0, peak * 0.36));
       }
 
-      if (elapsed >= 1.52 && !revealedRef.current) {
+      if (elapsed >= 0.94 && !revealedRef.current) {
         revealedRef.current = true;
         onRevealRef.current();
         setExiting(true);
       }
 
-      if (elapsed >= 2.02 && !completedRef.current) {
+      if (elapsed >= 1.28 && !completedRef.current) {
         completedRef.current = true;
         onCompleteRef.current();
         setUnmounted(true);
@@ -736,7 +773,9 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
       haloUniforms.uTime.value = elapsed;
       haloUniforms.uIntensity.value = 0.34 + tWake * 0.56 + tCharge * 0.42;
       flareUniforms.uIntensity.value = tWake * 0.65 + tCharge * 0.72;
-      flareMesh.scale.set(0.55 + tWake * 0.6 + tCharge * 0.55, 0.8 + tCharge * 0.45, 1);
+      flareMesh.scale.set(0.6 + tWake * 0.65 + tCharge * 0.65, 0.85 + tCharge * 0.5, 1);
+      crossFlareUniforms.uIntensity.value = tWake * 0.4 + tCharge * 0.85;
+      crossFlareMesh.scale.set(0.5 + tAssemble * 0.65 + tCharge * 0.5, 0.75 + tCharge * 0.45, 1);
 
       const coreScale = (0.28 + tWake * 0.74) * (1 + Math.sin(elapsed * 11) * 0.035 + tCharge * 0.34);
       coreGroup.scale.setScalar(coreScale);
@@ -756,14 +795,14 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
       outerRingGroup.rotation.y = invA * -0.85;
       outerRingGroup.rotation.z = elapsed * (0.48 + tAssemble * 0.85 + tCharge * 5.2);
 
-      const invM = 1 - easeOutQuint(seg(elapsed, 0.22, 1.08));
+      const invM = 1 - easeOutQuint(seg(elapsed, 0.1, 0.66));
       midRingGroup.position.z = 8.4 * invM + tIris * 2.9;
       midRingGroup.scale.setScalar((0.25 + 0.75 * (1 - invM)) * (1 + tIris * 2.2));
       midRingGroup.rotation.x = invM * -1.35 + 0.5 * (1 - tCharge) + Math.sin(elapsed * 2.2) * 0.16 * (1 - tCharge);
       midRingGroup.rotation.y = elapsed * (0.95 + tCharge * 5.8) * (1 - tCharge * 0.4);
       midRingGroup.rotation.z = -elapsed * (0.88 + tAssemble * 1.2 + tCharge * 6.8);
 
-      const invI = 1 - easeOutQuint(seg(elapsed, 0.3, 1.05));
+      const invI = 1 - easeOutQuint(seg(elapsed, 0.15, 0.64));
       innerRingGroup.position.z = -6.8 * invI + tIris * 2.0;
       innerRingGroup.scale.setScalar((0.18 + 0.82 * (1 - invI)) * (1 + tIris * 1.8));
       innerRingGroup.rotation.x = -0.42 * (1 - tCharge) + Math.cos(elapsed * 2.8) * 0.2 * (1 - tCharge);
@@ -798,6 +837,8 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
       hexGateA.rotation.z = elapsed * (0.32 + tCharge * 2.8);
       hexGateB.scale.setScalar((0.4 + 0.6 * tHex) * (1 + tIris * 3.0));
       hexGateB.rotation.z = Math.PI / 6 - elapsed * (0.24 + tCharge * 2.2);
+      compassGroup.scale.setScalar((1.65 - 0.65 * tHex) * (1 + tIris * 2.6));
+      compassGroup.rotation.z = -elapsed * (0.6 + tCharge * 3.6);
 
       const updateWave = (
         w: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial },
@@ -814,9 +855,9 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
         w.mesh.scale.setScalar(0.5 + ek * maxScale);
         w.mat.opacity = (1 - k) * 0.72;
       };
-      updateWave(wave1, 0.06, 0.52, 7.6);
-      updateWave(wave2, 1.02, 0.48, 9.8);
-      updateWave(wave3, 1.24, 0.5, 13.0);
+      updateWave(wave1, 0.03, 0.34, 8.2);
+      updateWave(wave2, 0.58, 0.32, 10.6);
+      updateWave(wave3, 0.74, 0.34, 13.8);
 
       // Fine Pinpoint Starlight Dust
       dustUniforms.uAlpha.value = Math.max(0.2, 0.88 - tIris * 0.52);
@@ -824,7 +865,7 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
       for (let i = 0; i < dustCount; i++) {
         const swirl = pAngle[i] + elapsed * pSpeed[i] * (0.85 + tCharge * 3.2);
         const r = pRadius[i] * (1.12 - 0.3 * tWake) + tCharge * (2.8 + pSeeds[i] * 5.2);
-        const z = pZOffset[i] + tCharge * (elapsed - 1.08) * (18.0 + pSeeds[i] * 22.0);
+        const z = pZOffset[i] + tCharge * (elapsed - 0.62) * (24.0 + pSeeds[i] * 26.0);
         const idx = i * 3;
         vArr[idx] = Math.cos(swirl) * r;
         vArr[idx + 1] = Math.sin(swirl) * r * (0.8 + 0.2 * tCharge);
@@ -836,13 +877,13 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
       streakMat.opacity = Math.min(1.0, tAssemble * 0.42 + tCharge * 0.72);
       const sPos = streakPosAttr.array as Float32Array;
       const sCol = streakColAttr.array as Float32Array;
-      const streakMult = 0.42 + tAssemble * 0.65 + tCharge * 8.2;
+      const streakMult = 0.58 + tAssemble * 0.9 + tCharge * 10.5;
 
       for (let i = 0; i < streakCount; i++) {
         const s = streakMeta[i];
         s.z += s.speed * dt * streakMult;
         if (s.z > 14) s.z = -62 - Math.random() * 14;
-        const len = s.baseLen * (0.65 + tCharge * 14.0);
+        const len = s.baseLen * (0.85 + tCharge * 16.0);
         const idx = i * 6;
         sPos[idx] = s.x;
         sPos[idx + 1] = s.y;
@@ -867,8 +908,8 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
       const shake = tCharge * (1 - tIris * 0.5) * 0.095;
       const camZ =
         14.2 -
-        easeOutCubic(seg(elapsed, 0.0, 1.12)) * 5.6 -
-        easeInCubic(seg(elapsed, 1.16, 1.94)) * 6.4;
+        easeOutCubic(seg(elapsed, 0.0, 0.66)) * 5.6 -
+        easeInCubic(seg(elapsed, 0.68, 1.24)) * 6.8;
 
       camera.position.set(
         Math.sin(elapsed * 1.1) * 0.25 * (1 - tCharge) + Math.sin(elapsed * 59) * shake,
@@ -881,7 +922,7 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
       camera.lookAt(0, reactor.position.y * (1 - tCharge * 0.65), camZ - 12.0);
 
       if (bloomPass) {
-        bloomPass.strength = 0.36 + tWake * 0.09 + tCharge * 0.32;
+        bloomPass.strength = 0.38 + tWake * 0.1 + tCharge * 0.38;
       }
 
       if (composer) composer.render();
@@ -908,10 +949,10 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
     <motion.div
       initial={{ opacity: 1, scale: 1 }}
       animate={exiting ? { opacity: 0, scale: 1.12 } : { opacity: 1, scale: 1 }}
-      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
       onClick={triggerSkip}
       className="screen-only fixed inset-0 z-[200] flex select-none items-center justify-center overflow-hidden cursor-pointer"
-      style={{ backgroundColor: pal.cssBg }}
+      style={{ background: `radial-gradient(circle at 50% 44%, ${pal.cssPrimary}18 0%, ${pal.cssBg} 48%)`, backgroundColor: pal.cssBg }}
       aria-label="Opening 3D animation — click to skip"
       role="dialog"
     >
@@ -974,9 +1015,6 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
             background: `linear-gradient(90deg, transparent, ${pal.cssPrimary}, ${pal.cssSecondary}, ${pal.cssAccent}, transparent)`,
           }}
         />
-        <p className="mt-2 font-mono-tech text-[10px] tracking-[0.26em] text-slate-300/90 sm:text-[11px]">
-          APPLIED AI {'\u00b7'} DATA ANALYTICS {'\u00b7'} FULL-STACK
-        </p>
 
         <div className="mx-auto mt-4 w-56 sm:w-64">
           <div className="mb-1.5 flex items-center justify-between font-mono-tech text-[9px] tracking-[0.22em] text-slate-400">
