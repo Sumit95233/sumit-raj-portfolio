@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -30,7 +30,7 @@ const INTRO_PALETTES: Record<ReactorTheme, IntroPalette> = {
     primary: 0x00f0ff,
     secondary: 0x8b5cf6,
     accent: 0xff6b35,
-    core: 0xdffbff,
+    core: 0xe6fcff,
     bg: 0x020409,
     cssPrimary: '#00F0FF',
     cssSecondary: '#8B5CF6',
@@ -79,13 +79,38 @@ const HALO_FRAG = /* glsl */ `
     vec2 p = vUv * 2.0 - 1.0;
     float r = length(p);
     float angle = atan(p.y, p.x);
-    float ring1 = smoothstep(0.018, 0.0, abs(r - 0.56 - sin(angle * 6.0 + uTime * 1.8) * 0.008));
-    float ring2 = smoothstep(0.016, 0.0, abs(r - 0.38 + cos(angle * 8.0 - uTime * 2.4) * 0.006));
-    float aura = exp(-r * r * 14.0) * 0.34;
-    float sweep = smoothstep(0.82, 1.0, sin(angle * 2.0 - uTime * 2.2)) * smoothstep(0.62, 0.52, r) * smoothstep(0.32, 0.42, r) * 0.28;
-    float alpha = (aura + ring1 * 0.52 + ring2 * 0.42 + sweep) * uIntensity * smoothstep(0.98, 0.65, r);
-    vec3 col = mix(uColorA, uColorB, clamp(r * 1.3 + 0.12 * sin(angle * 3.0 + uTime), 0.0, 1.0));
-    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.72));
+    float ring1 = smoothstep(0.015, 0.0, abs(r - 0.56 - sin(angle * 6.0 + uTime * 2.8) * 0.009));
+    float ring2 = smoothstep(0.014, 0.0, abs(r - 0.37 + cos(angle * 9.0 - uTime * 3.4) * 0.007));
+    float aura = exp(-r * r * 12.0) * 0.36;
+    float sweep = smoothstep(0.76, 1.0, sin(angle * 2.0 - uTime * 3.4)) * smoothstep(0.66, 0.52, r) * smoothstep(0.28, 0.42, r) * 0.34;
+    float alpha = (aura + ring1 * 0.58 + ring2 * 0.46 + sweep) * uIntensity * smoothstep(0.98, 0.64, r);
+    vec3 col = mix(uColorA, uColorB, clamp(r * 1.35 + 0.14 * sin(angle * 3.0 + uTime * 2.0), 0.0, 1.0));
+    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.78));
+  }
+`;
+
+const FLARE_VERT = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const FLARE_FRAG = /* glsl */ `
+  uniform float uIntensity;
+  uniform vec3 uColorA;
+  uniform vec3 uColorB;
+  varying vec2 vUv;
+  void main() {
+    vec2 p = vUv * 2.0 - 1.0;
+    float beam = exp(-abs(p.y) * 26.0) * exp(-abs(p.x) * 2.1);
+    float hot = exp(-abs(p.y) * 58.0) * exp(-abs(p.x) * 3.6);
+    float halo = exp(-(p.x * p.x * 18.0 + p.y * p.y * 55.0)) * 0.55;
+    vec3 col = mix(uColorA, uColorB, smoothstep(0.0, 0.9, abs(p.x)));
+    col = col * (beam * 0.72 + halo) + vec3(1.0) * hot * 0.62;
+    float alpha = clamp((beam * 0.62 + hot * 0.55 + halo * 0.5) * uIntensity, 0.0, 0.85);
+    gl_FragColor = vec4(col, alpha);
   }
 `;
 
@@ -98,7 +123,7 @@ const DUST_VERT = /* glsl */ `
     vSeed = aSeed;
     vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
     float dist = max(-mvPos.z, 1.8);
-    gl_PointSize = clamp(aSize * uPixelRatio * (46.0 / dist), 1.0, 4.4);
+    gl_PointSize = clamp(aSize * uPixelRatio * (48.0 / dist), 1.0, 4.4);
     gl_Position = projectionMatrix * mvPos;
   }
 `;
@@ -122,7 +147,7 @@ const easeOutCubic = (x: number) => 1 - Math.pow(1 - x, 3);
 const easeOutQuint = (x: number) => 1 - Math.pow(1 - x, 5);
 const easeInCubic = (x: number) => x * x * x;
 const easeOutBack = (x: number) => {
-  const c1 = 1.65;
+  const c1 = 1.75;
   const c3 = c1 + 1;
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
 };
@@ -130,10 +155,10 @@ const seg = (t: number, start: number, end: number) =>
   Math.min(1, Math.max(0, (t - start) / Math.max(0.0001, end - start)));
 
 const PHASE_LABELS = [
-  'IGNITING CORE',
-  'ASSEMBLING TURBINE',
-  'CALIBRATING ARCS',
-  'WARP ENGAGED',
+  'IGNITING',
+  'LOCKING CORE',
+  'OVERDRIVE',
+  'LAUNCH',
 ];
 
 export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProps) {
@@ -144,6 +169,7 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
   const phaseTextRef = useRef<HTMLSpanElement>(null);
   const titleWrapRef = useRef<HTMLDivElement>(null);
   const flashRef = useRef<HTMLDivElement>(null);
+  const sweepLineRef = useRef<HTMLDivElement>(null);
 
   const [exiting, setExiting] = useState(false);
   const [unmounted, setUnmounted] = useState(false);
@@ -172,7 +198,6 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
     skipRef.current = true;
   }, []);
 
-  // Lock scrollbar cleanly while intro runs
   useEffect(() => {
     if (unmounted) return;
     const prevHtml = document.documentElement.style.overflow;
@@ -240,14 +265,14 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
           onRevealRef.current();
         }
         setExiting(true);
-      }, 1700);
+      }, 1250);
       const t2 = window.setTimeout(() => {
         if (!completedRef.current) {
           completedRef.current = true;
           onCompleteRef.current();
         }
         setUnmounted(true);
-      }, 2250);
+      }, 1700);
       return () => {
         window.clearTimeout(t1);
         window.clearTimeout(t2);
@@ -257,18 +282,17 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
     renderer.setPixelRatio(dpr);
     renderer.setSize(width, height);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.08;
     renderer.setClearColor(p.bg, 1);
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(p.bg);
-    scene.fog = new THREE.FogExp2(p.bg, 0.024);
+    scene.fog = new THREE.FogExp2(p.bg, 0.022);
 
     const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 120);
-    camera.position.set(0, 0, 14.8);
+    camera.position.set(0, 0, 14.2);
 
-    // Controlled razor-sharp HDR bloom — ZERO white-out!
     let composer: EffectComposer | null = null;
     let bloomPass: UnrealBloomPass | null = null;
     try {
@@ -276,9 +300,9 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
       composer.addPass(new RenderPass(scene, camera));
       bloomPass = new UnrealBloomPass(
         new THREE.Vector2(Math.max(1, Math.floor(width / 2)), Math.max(1, Math.floor(height / 2))),
-        0.34,
-        0.38,
-        0.58
+        0.36,
+        0.4,
+        0.56
       );
       composer.addPass(bloomPass);
       composer.addPass(new OutputPass());
@@ -287,55 +311,77 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
       bloomPass = null;
     }
 
-    // Precision 3-point metallic studio lighting so dark titanium gleams crisply
-    scene.add(new THREE.AmbientLight(0x23304d, 0.85));
-    const keyLight = new THREE.DirectionalLight(0xd9f2ff, 1.45);
+    scene.add(new THREE.AmbientLight(0x23304d, 0.88));
+    const keyLight = new THREE.DirectionalLight(0xd9f2ff, 1.55);
     keyLight.position.set(5, 7, 10);
     scene.add(keyLight);
-    const coreLight = new THREE.PointLight(p.primary, 2.2, 22, 1.8);
+    const coreLight = new THREE.PointLight(p.primary, 2.5, 22, 1.7);
     scene.add(coreLight);
-    const rimA = new THREE.PointLight(p.secondary, 2.6, 26, 1.5);
+    const rimA = new THREE.PointLight(p.secondary, 2.8, 28, 1.4);
     rimA.position.set(-7, 4, 6);
     scene.add(rimA);
-    const rimB = new THREE.PointLight(p.accent, 2.1, 24, 1.5);
+    const rimB = new THREE.PointLight(p.accent, 2.3, 26, 1.4);
     rimB.position.set(7, -4, 5);
     scene.add(rimB);
 
     const reactor = new THREE.Group();
     const isNarrow = width < 640;
-    reactor.position.y = isNarrow ? 0.92 : 0.72;
-    const baseScale = isNarrow ? 0.56 : 0.78;
-    reactor.scale.setScalar(baseScale);
+    reactor.position.y = isNarrow ? 0.78 : 0.62;
+    reactor.scale.setScalar(isNarrow ? 0.62 : 0.86);
     scene.add(reactor);
 
-    // 1. Subtle Precision Energy Halo Disc (clean rings, zero fog!)
+    // 1. Horizontal Anamorphic IMAX Lens Flare Beam
+    const flareUniforms = {
+      uIntensity: { value: 0 },
+      uColorA: { value: new THREE.Color(p.primary) },
+      uColorB: { value: new THREE.Color(p.secondary) },
+    };
+    const flareMesh = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(18.5, 2.6)),
+      track(
+        new THREE.ShaderMaterial({
+          vertexShader: FLARE_VERT,
+          fragmentShader: FLARE_FRAG,
+          uniforms: flareUniforms,
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        })
+      )
+    );
+    flareMesh.position.z = -0.18;
+    reactor.add(flareMesh);
+
+    // 2. Subtle Precision Energy Halo Disc
     const haloUniforms = {
       uTime: { value: 0 },
       uIntensity: { value: 0 },
       uColorA: { value: new THREE.Color(p.primary) },
       uColorB: { value: new THREE.Color(p.secondary) },
     };
-    const haloMat = track(
-      new THREE.ShaderMaterial({
-        vertexShader: HALO_VERT,
-        fragmentShader: HALO_FRAG,
-        uniforms: haloUniforms,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      })
+    const haloMesh = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(9.2, 9.2)),
+      track(
+        new THREE.ShaderMaterial({
+          vertexShader: HALO_VERT,
+          fragmentShader: HALO_FRAG,
+          uniforms: haloUniforms,
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        })
+      )
     );
-    const haloMesh = new THREE.Mesh(track(new THREE.PlaneGeometry(8.8, 8.8)), haloMat);
-    haloMesh.position.z = -0.55;
+    haloMesh.position.z = -0.58;
     reactor.add(haloMesh);
 
-    // 2. Faceted Dark Obsidian-Cyan Crystal Core + Razor Geodesic Cage
+    // 3. Faceted Obsidian-Cyan Crystal Core + Wireframe Geodesic Cage
     const coreGroup = new THREE.Group();
     reactor.add(coreGroup);
 
     const innerSpark = new THREE.Mesh(
       track(new THREE.IcosahedronGeometry(0.24, 2)),
-      track(new THREE.MeshBasicMaterial({ color: p.core, transparent: true, opacity: 0.92 }))
+      track(new THREE.MeshBasicMaterial({ color: p.core, transparent: true, opacity: 0.94 }))
     );
     coreGroup.add(innerSpark);
 
@@ -343,12 +389,12 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
       new THREE.MeshStandardMaterial({
         color: 0x0b1a2e,
         emissive: p.primary,
-        emissiveIntensity: 0.45,
-        metalness: 0.85,
+        emissiveIntensity: 0.48,
+        metalness: 0.86,
         roughness: 0.14,
         flatShading: true,
         transparent: true,
-        opacity: 0.88,
+        opacity: 0.9,
       })
     );
     const crystal = new THREE.Mesh(track(new THREE.IcosahedronGeometry(0.84, 1)), crystalMat);
@@ -356,18 +402,11 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
 
     const cage = new THREE.Mesh(
       track(new THREE.IcosahedronGeometry(1.06, 1)),
-      track(
-        new THREE.MeshBasicMaterial({
-          color: p.primary,
-          wireframe: true,
-          transparent: true,
-          opacity: 0.72,
-        })
-      )
+      track(new THREE.MeshBasicMaterial({ color: p.primary, wireframe: true, transparent: true, opacity: 0.78 }))
     );
     coreGroup.add(cage);
 
-    // 3. Machined Dark Titanium & Glowing Hairline Gimbal Rings
+    // 4. Machined Dark Titanium & Emissive Gimbal Rings + 24 Micro-Rivets
     const outerRingGroup = new THREE.Group();
     const midRingGroup = new THREE.Group();
     const innerRingGroup = new THREE.Group();
@@ -376,34 +415,35 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
     const metalMat = track(
       new THREE.MeshStandardMaterial({
         color: 0x162235,
-        metalness: 0.95,
-        roughness: 0.2,
+        metalness: 0.96,
+        roughness: 0.18,
         emissive: p.primary,
-        emissiveIntensity: 0.06,
+        emissiveIntensity: 0.07,
       })
     );
 
-    const outerChassis = new THREE.Mesh(track(new THREE.TorusGeometry(3.15, 0.13, 18, 96)), metalMat);
+    const outerChassis = new THREE.Mesh(track(new THREE.TorusGeometry(3.15, 0.14, 18, 96)), metalMat);
     const outerRimBack = new THREE.Mesh(track(new THREE.TorusGeometry(3.15, 0.09, 12, 96)), metalMat);
-    outerRimBack.position.z = -0.22;
-    const outerCoilMat = track(
-      new THREE.MeshBasicMaterial({ color: p.primary, transparent: true, opacity: 0.9 })
+    outerRimBack.position.z = -0.24;
+    const outerCoil = new THREE.Mesh(
+      track(new THREE.TorusGeometry(2.92, 0.028, 10, 96)),
+      track(new THREE.MeshBasicMaterial({ color: p.primary, transparent: true, opacity: 0.94 }))
     );
-    const outerCoil = new THREE.Mesh(track(new THREE.TorusGeometry(2.94, 0.025, 10, 96)), outerCoilMat);
-    outerCoil.position.z = 0.06;
+    outerCoil.position.z = 0.07;
     outerRingGroup.add(outerChassis, outerRimBack, outerCoil);
 
+    // 36 radial precision tick marks
     const notchCount = 36;
     const notches = new THREE.InstancedMesh(
-      track(new THREE.BoxGeometry(0.042, 0.22, 0.18)),
-      track(new THREE.MeshBasicMaterial({ color: p.primary, transparent: true, opacity: 0.78 })),
+      track(new THREE.BoxGeometry(0.044, 0.22, 0.18)),
+      track(new THREE.MeshBasicMaterial({ color: p.primary, transparent: true, opacity: 0.82 })),
       notchCount
     );
     const dummy = new THREE.Object3D();
     for (let i = 0; i < notchCount; i++) {
       const a = (i / notchCount) * Math.PI * 2;
-      const tall = i % 3 === 0 ? 1.5 : 0.75;
-      dummy.position.set(Math.cos(a) * 3.4, Math.sin(a) * 3.4, 0);
+      const tall = i % 3 === 0 ? 1.55 : 0.72;
+      dummy.position.set(Math.cos(a) * 3.42, Math.sin(a) * 3.42, 0);
       dummy.rotation.set(0, 0, a - Math.PI / 2);
       dummy.scale.set(1, tall, 1);
       dummy.updateMatrix();
@@ -412,14 +452,32 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
     notches.instanceMatrix.needsUpdate = true;
     outerRingGroup.add(notches);
 
+    // 24 micro-rivet accents along front bezel face
+    const rivetCount = 24;
+    const rivets = new THREE.InstancedMesh(
+      track(new THREE.CylinderGeometry(0.036, 0.036, 0.05, 8)),
+      track(new THREE.MeshBasicMaterial({ color: p.core, transparent: true, opacity: 0.78 })),
+      rivetCount
+    );
+    for (let i = 0; i < rivetCount; i++) {
+      const a = (i / rivetCount) * Math.PI * 2;
+      dummy.position.set(Math.cos(a) * 3.15, Math.sin(a) * 3.15, 0.14);
+      dummy.rotation.set(Math.PI / 2, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      rivets.setMatrixAt(i, dummy.matrix);
+    }
+    rivets.instanceMatrix.needsUpdate = true;
+    outerRingGroup.add(rivets);
+
     // Mid violet gimbal ring with 3 crisp glowing segmented arcs
     const midMetal = new THREE.Mesh(track(new THREE.TorusGeometry(2.38, 0.075, 14, 84)), metalMat);
     const midArcMat = track(
-      new THREE.MeshBasicMaterial({ color: p.secondary, transparent: true, opacity: 0.92 })
+      new THREE.MeshBasicMaterial({ color: p.secondary, transparent: true, opacity: 0.94 })
     );
     for (let k = 0; k < 3; k++) {
       const arc = new THREE.Mesh(
-        track(new THREE.TorusGeometry(2.54, 0.032, 10, 36, Math.PI * 0.44)),
+        track(new THREE.TorusGeometry(2.55, 0.034, 10, 36, Math.PI * 0.45)),
         midArcMat
       );
       arc.rotation.z = k * ((Math.PI * 2) / 3);
@@ -430,44 +488,41 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
 
     // Inner ember harmonic stabilizer ring
     const innerRingMat = track(
-      new THREE.MeshBasicMaterial({ color: p.accent, transparent: true, opacity: 0.92 })
+      new THREE.MeshBasicMaterial({ color: p.accent, transparent: true, opacity: 0.94 })
     );
     const innerCoilA = new THREE.Mesh(
-      track(new THREE.TorusGeometry(1.52, 0.032, 10, 64, Math.PI * 0.72)),
+      track(new THREE.TorusGeometry(1.52, 0.034, 10, 64, Math.PI * 0.72)),
       innerRingMat
     );
     const innerCoilB = new THREE.Mesh(
-      track(new THREE.TorusGeometry(1.52, 0.032, 10, 64, Math.PI * 0.72)),
+      track(new THREE.TorusGeometry(1.52, 0.034, 10, 64, Math.PI * 0.72)),
       innerRingMat
     );
     innerCoilB.rotation.z = Math.PI;
     const innerSteel = new THREE.Mesh(track(new THREE.TorusGeometry(1.36, 0.03, 10, 64)), metalMat);
     innerRingGroup.add(innerCoilA, innerCoilB, innerSteel);
 
-    // 4. 12 Dual-Material Arc-Reactor Capacitor Blades (dark titanium + glowing cyan coil strip!)
+    // 5. 12 Dual-Material Arc-Reactor Capacitor Blades
     const bladeCount = 12;
     const bladeMetal = new THREE.InstancedMesh(
       track(new THREE.BoxGeometry(0.28, 0.56, 0.16)),
-      track(new THREE.MeshStandardMaterial({ color: 0x16243a, metalness: 0.92, roughness: 0.24 })),
+      track(new THREE.MeshStandardMaterial({ color: 0x16243a, metalness: 0.94, roughness: 0.22 })),
       bladeCount
     );
-    const bladeGlowMat = track(
-      new THREE.MeshBasicMaterial({ color: p.primary, transparent: true, opacity: 0.92 })
-    );
     const bladeGlow = new THREE.InstancedMesh(
-      track(new THREE.BoxGeometry(0.065, 0.46, 0.035)),
-      bladeGlowMat,
+      track(new THREE.BoxGeometry(0.068, 0.46, 0.035)),
+      track(new THREE.MeshBasicMaterial({ color: p.primary, transparent: true, opacity: 0.96 })),
       bladeCount
     );
     const bladesGroup = new THREE.Group();
     bladesGroup.add(bladeMetal, bladeGlow);
     reactor.add(bladesGroup);
 
-    // 5. Crisp Counter-Rotating Hex Aperture Gates
-    const makeHexGate = (radius: number, color: number, opacity: number) => {
+    // 6. Crisp Iron-Man Triangular Core Frame + Hex Aperture Gate
+    const makePolyGate = (sides: number, radius: number, color: number, opacity: number) => {
       const pts: THREE.Vector3[] = [];
-      for (let i = 0; i <= 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
+      for (let i = 0; i <= sides; i++) {
+        const a = (i / sides) * Math.PI * 2 - Math.PI / 2;
         pts.push(new THREE.Vector3(Math.cos(a) * radius, Math.sin(a) * radius, 0));
       }
       return new THREE.Line(
@@ -475,12 +530,15 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
         track(new THREE.LineBasicMaterial({ color, transparent: true, opacity }))
       );
     };
-    const hexGateA = makeHexGate(4.05, p.primary, 0.52);
-    const hexGateB = makeHexGate(4.55, p.secondary, 0.36);
+    const triGate = makePolyGate(3, 1.32, p.core, 0.72);
+    triGate.rotation.z = Math.PI;
+    triGate.position.z = 0.24;
+    const hexGateA = makePolyGate(6, 4.05, p.primary, 0.55);
+    const hexGateB = makePolyGate(6, 4.58, p.secondary, 0.38);
     hexGateB.rotation.z = Math.PI / 6;
-    reactor.add(hexGateA, hexGateB);
+    reactor.add(triGate, hexGateA, hexGateB);
 
-    // 6. Three Razor-Thin Expanding Shockwave Rings
+    // 7. Three Razor-Thin Expanding Shockwave Rings
     const makeShockwave = (color: number) => {
       const mat = track(
         new THREE.MeshBasicMaterial({
@@ -500,7 +558,7 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
     const wave2 = makeShockwave(p.secondary);
     const wave3 = makeShockwave(p.accent);
 
-    // 7. 900 Ultra-Fine Pinpoint Starlight Dust Particles (NO mushy blobs!)
+    // 8. 900 Ultra-Fine Pinpoint Starlight Dust Particles
     const dustCount = 900;
     const pRadius = new Float32Array(dustCount);
     const pAngle = new Float32Array(dustCount);
@@ -514,7 +572,7 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
       pRadius[i] = 2.0 + Math.pow(Math.random(), 0.72) * 14.5;
       pAngle[i] = Math.random() * Math.PI * 2;
       pZOffset[i] = (Math.random() - 0.5) * 18.0;
-      pSpeed[i] = 0.4 + Math.random() * 1.1;
+      pSpeed[i] = 0.55 + Math.random() * 1.4;
       pSizes[i] = 0.65 + Math.random() * 1.1;
       pSeeds[i] = Math.random();
     }
@@ -527,36 +585,40 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
 
     const dustUniforms = {
       uPixelRatio: { value: dpr },
-      uAlpha: { value: 0.85 },
+      uAlpha: { value: 0.88 },
       uColorA: { value: new THREE.Color(p.primary) },
       uColorB: { value: new THREE.Color(p.secondary) },
       uColorC: { value: new THREE.Color(p.accent) },
     };
-    const dustMat = track(
-      new THREE.ShaderMaterial({
-        vertexShader: DUST_VERT,
-        fragmentShader: DUST_FRAG,
-        uniforms: dustUniforms,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      })
+    scene.add(
+      new THREE.Points(
+        dustGeo,
+        track(
+          new THREE.ShaderMaterial({
+            vertexShader: DUST_VERT,
+            fragmentShader: DUST_FRAG,
+            uniforms: dustUniforms,
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+          })
+        )
+      )
     );
-    scene.add(new THREE.Points(dustGeo, dustMat));
 
-    // 8. 220 Razor-Sharp Hyperspace Warp Laser Streaks
-    const streakCount = 220;
+    // 9. 280 HDR Hyperspace Warp Laser Streaks
+    const streakCount = 280;
     const streakPos = new Float32Array(streakCount * 6);
     const streakCol = new Float32Array(streakCount * 6);
     const streakMeta = Array.from({ length: streakCount }, () => {
       const a = Math.random() * Math.PI * 2;
-      const r = 1.6 + Math.random() * 13.5;
+      const r = 1.6 + Math.random() * 14.0;
       return {
         x: Math.cos(a) * r,
         y: Math.sin(a) * r,
-        z: -58 + Math.random() * 72,
-        speed: 16 + Math.random() * 28,
-        baseLen: 1.4 + Math.random() * 2.4,
+        z: -62 + Math.random() * 76,
+        speed: 20 + Math.random() * 34,
+        baseLen: 1.5 + Math.random() * 2.5,
         tint: Math.floor(Math.random() * 3),
       };
     });
@@ -589,8 +651,8 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
       composer?.setSize(w, h);
       bloomPass?.resolution.set(Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2)));
       const narrow = w < 640;
-      reactor.position.y = narrow ? 0.92 : 0.72;
-      reactor.scale.setScalar(narrow ? 0.56 : 0.78);
+      reactor.position.y = narrow ? 0.78 : 0.62;
+      reactor.scale.setScalar(narrow ? 0.62 : 0.86);
     };
     window.addEventListener('resize', onResize);
 
@@ -601,6 +663,7 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
     let lastPhase = -1;
     let skipSpeedBoost = 1;
 
+    // Ultra-snappy ~1.98s IMAX sequence!
     const animate = (now: number) => {
       if (completedRef.current) return;
       rafId = requestAnimationFrame(animate);
@@ -611,106 +674,111 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
 
       if (skipRef.current) {
         skipSpeedBoost = 5.5;
-        if (elapsed < 1.92) elapsed = 1.92;
+        if (elapsed < 1.15) elapsed = 1.15;
       }
       elapsed += dt * skipSpeedBoost;
 
-      const tWake = easeOutCubic(seg(elapsed, 0.0, 0.85));
-      const tAssemble = easeOutQuint(seg(elapsed, 0.35, 1.8));
-      const tBlades = easeOutBack(seg(elapsed, 0.55, 1.75));
-      const tHex = easeOutCubic(seg(elapsed, 0.75, 1.9));
-      const tCharge = easeInCubic(seg(elapsed, 1.88, 2.78));
-      const tIris = easeInCubic(seg(elapsed, 2.15, 3.1));
+      const tWake = easeOutCubic(seg(elapsed, 0.0, 0.52));
+      const tAssemble = easeOutQuint(seg(elapsed, 0.14, 1.08));
+      const tBlades = easeOutBack(seg(elapsed, 0.25, 1.06));
+      const tHex = easeOutCubic(seg(elapsed, 0.32, 1.12));
+      const tCharge = easeInCubic(seg(elapsed, 1.12, 1.72));
+      const tIris = easeInCubic(seg(elapsed, 1.32, 1.98));
 
-      const rawPct = Math.min(100, Math.round(seg(elapsed, 0.0, 2.55) * 100));
+      const rawPct = Math.min(100, Math.round(seg(elapsed, 0.0, 1.52) * 100));
       if (rawPct !== lastPct) {
         lastPct = rawPct;
         if (pctRef.current) pctRef.current.textContent = `${rawPct}%`;
         if (progressBarRef.current) progressBarRef.current.style.width = `${rawPct}%`;
       }
-      const phaseIdx = elapsed < 0.65 ? 0 : elapsed < 1.45 ? 1 : elapsed < 1.98 ? 2 : 3;
+      const phaseIdx = elapsed < 0.42 ? 0 : elapsed < 0.96 ? 1 : elapsed < 1.32 ? 2 : 3;
       if (phaseIdx !== lastPhase && phaseTextRef.current) {
         lastPhase = phaseIdx;
         phaseTextRef.current.textContent = PHASE_LABELS[phaseIdx];
       }
 
       if (titleWrapRef.current) {
-        const titleIn = easeOutCubic(seg(elapsed, 0.28, 1.25));
-        const titleFadeOut = 1 - easeInCubic(seg(elapsed, 2.38, 2.76));
-        const trackEm = 0.42 - easeOutQuint(seg(elapsed, 0.28, 1.78)) * 0.26;
+        const titleIn = easeOutCubic(seg(elapsed, 0.16, 0.72));
+        const titleFadeOut = 1 - easeInCubic(seg(elapsed, 1.44, 1.74));
+        const trackEm = 0.4 - easeOutQuint(seg(elapsed, 0.16, 1.06)) * 0.24;
         titleWrapRef.current.style.opacity = String(titleIn * titleFadeOut);
         titleWrapRef.current.style.letterSpacing = `${trackEm}em`;
-        titleWrapRef.current.style.transform = `translate3d(0, ${(1 - titleIn) * 16 - tCharge * 10}px, 0)`;
+        titleWrapRef.current.style.transform = `translate3d(0, ${(1 - titleIn) * 14 - tCharge * 10}px, 0)`;
+      }
+      if (sweepLineRef.current) {
+        const sw = easeOutQuint(seg(elapsed, 0.26, 1.18));
+        sweepLineRef.current.style.transform = `scaleX(${sw})`;
+        sweepLineRef.current.style.opacity = String(0.35 + sw * 0.65);
       }
 
-      // Subtle sleek chromatic pulse — NEVER blinds the screen
       if (flashRef.current) {
-        const peak = Math.sin(seg(elapsed, 2.32, 2.95) * Math.PI);
-        flashRef.current.style.opacity = String(Math.max(0, peak * 0.28));
+        const peak = Math.sin(seg(elapsed, 1.42, 1.88) * Math.PI);
+        flashRef.current.style.opacity = String(Math.max(0, peak * 0.34));
       }
 
-      if (elapsed >= 2.42 && !revealedRef.current) {
+      if (elapsed >= 1.52 && !revealedRef.current) {
         revealedRef.current = true;
         onRevealRef.current();
         setExiting(true);
       }
 
-      if (elapsed >= 3.12 && !completedRef.current) {
+      if (elapsed >= 2.02 && !completedRef.current) {
         completedRef.current = true;
         onCompleteRef.current();
         setUnmounted(true);
         return;
       }
 
-      // Dramatic 3/4 metallic perspective tilt that squares up right before warp breach
-      reactor.rotation.x = (0.34 - 0.12 * tAssemble) * (1 - tCharge * 0.85);
-      reactor.rotation.y = (-0.42 + 0.18 * Math.sin(elapsed * 0.7)) * (1 - tCharge);
+      // Dramatic 3/4 metallic tilt -> locks straight into camera before warp jump
+      reactor.rotation.x = (0.32 - 0.1 * tAssemble) * (1 - tCharge * 0.9);
+      reactor.rotation.y = (-0.4 + 0.16 * Math.sin(elapsed * 1.4)) * (1 - tCharge);
 
       haloUniforms.uTime.value = elapsed;
-      haloUniforms.uIntensity.value = 0.3 + tWake * 0.55 + tCharge * 0.4;
+      haloUniforms.uIntensity.value = 0.34 + tWake * 0.56 + tCharge * 0.42;
+      flareUniforms.uIntensity.value = tWake * 0.65 + tCharge * 0.72;
+      flareMesh.scale.set(0.55 + tWake * 0.6 + tCharge * 0.55, 0.8 + tCharge * 0.45, 1);
 
-      // Crystal core stays crisp & faceted
-      const coreScale = (0.25 + tWake * 0.75) * (1 + Math.sin(elapsed * 7.5) * 0.03 + tCharge * 0.28);
+      const coreScale = (0.28 + tWake * 0.74) * (1 + Math.sin(elapsed * 11) * 0.035 + tCharge * 0.34);
       coreGroup.scale.setScalar(coreScale);
-      crystal.rotation.x = elapsed * (0.75 + tCharge * 3.8);
-      crystal.rotation.y = elapsed * (1.05 + tCharge * 4.4);
-      cage.rotation.x = -elapsed * (0.55 + tCharge * 3.2);
-      cage.rotation.y = elapsed * (0.85 + tCharge * 3.6);
-      crystalMat.emissiveIntensity = 0.4 + tWake * 0.35 + tCharge * 0.95;
-      coreLight.intensity = 1.6 + tWake * 1.4 + tCharge * 3.2;
+      crystal.rotation.x = elapsed * (1.25 + tCharge * 5.2);
+      crystal.rotation.y = elapsed * (1.65 + tCharge * 5.8);
+      cage.rotation.x = -elapsed * (0.95 + tCharge * 4.4);
+      cage.rotation.y = elapsed * (1.35 + tCharge * 4.8);
+      crystalMat.emissiveIntensity = 0.44 + tWake * 0.38 + tCharge * 1.05;
+      coreLight.intensity = 1.9 + tWake * 1.6 + tCharge * 3.8;
 
-      // Gimbal Ring Fly-In Assembly -> Mechanical Iris Expansion Breach!
-      const irisBoost = 1 + tIris * 2.5;
+      // High-velocity Gimbal Ring Assembly -> Mechanical Iris Portal Expansion!
+      const irisBoost = 1 + tIris * 2.8;
       const invA = 1 - tAssemble;
-      outerRingGroup.position.z = -10.5 * invA + tIris * 3.4;
+      outerRingGroup.position.z = -11.2 * invA + tIris * 3.8;
       outerRingGroup.scale.setScalar((2.15 - 1.15 * tAssemble) * irisBoost);
-      outerRingGroup.rotation.x = invA * 1.25 + (1 - tCharge) * Math.sin(elapsed * 0.85) * 0.18;
+      outerRingGroup.rotation.x = invA * 1.2 + (1 - tCharge) * Math.sin(elapsed * 1.4) * 0.16;
       outerRingGroup.rotation.y = invA * -0.85;
-      outerRingGroup.rotation.z = elapsed * (0.28 + tAssemble * 0.5 + tCharge * 3.8);
+      outerRingGroup.rotation.z = elapsed * (0.48 + tAssemble * 0.85 + tCharge * 5.2);
 
-      const invM = 1 - easeOutQuint(seg(elapsed, 0.5, 1.85));
-      midRingGroup.position.z = 8.2 * invM + tIris * 2.6;
-      midRingGroup.scale.setScalar((0.25 + 0.75 * (1 - invM)) * (1 + tIris * 2.1));
-      midRingGroup.rotation.x = invM * -1.3 + 0.52 * (1 - tCharge) + Math.sin(elapsed * 1.4) * 0.16 * (1 - tCharge);
-      midRingGroup.rotation.y = elapsed * (0.62 + tCharge * 4.5) * (1 - tCharge * 0.4);
-      midRingGroup.rotation.z = -elapsed * (0.55 + tAssemble * 0.8 + tCharge * 5.2);
+      const invM = 1 - easeOutQuint(seg(elapsed, 0.22, 1.08));
+      midRingGroup.position.z = 8.4 * invM + tIris * 2.9;
+      midRingGroup.scale.setScalar((0.25 + 0.75 * (1 - invM)) * (1 + tIris * 2.2));
+      midRingGroup.rotation.x = invM * -1.35 + 0.5 * (1 - tCharge) + Math.sin(elapsed * 2.2) * 0.16 * (1 - tCharge);
+      midRingGroup.rotation.y = elapsed * (0.95 + tCharge * 5.8) * (1 - tCharge * 0.4);
+      midRingGroup.rotation.z = -elapsed * (0.88 + tAssemble * 1.2 + tCharge * 6.8);
 
-      const invI = 1 - easeOutQuint(seg(elapsed, 0.65, 1.8));
-      innerRingGroup.position.z = -6.5 * invI + tIris * 1.8;
-      innerRingGroup.scale.setScalar((0.18 + 0.82 * (1 - invI)) * (1 + tIris * 1.7));
-      innerRingGroup.rotation.x = -0.44 * (1 - tCharge) + Math.cos(elapsed * 1.9) * 0.2 * (1 - tCharge);
-      innerRingGroup.rotation.y = -elapsed * (0.95 + tCharge * 5.2) * (1 - tCharge * 0.5);
-      innerRingGroup.rotation.z = elapsed * (1.1 + tCharge * 6.0);
+      const invI = 1 - easeOutQuint(seg(elapsed, 0.3, 1.05));
+      innerRingGroup.position.z = -6.8 * invI + tIris * 2.0;
+      innerRingGroup.scale.setScalar((0.18 + 0.82 * (1 - invI)) * (1 + tIris * 1.8));
+      innerRingGroup.rotation.x = -0.42 * (1 - tCharge) + Math.cos(elapsed * 2.8) * 0.2 * (1 - tCharge);
+      innerRingGroup.rotation.y = -elapsed * (1.45 + tCharge * 6.8) * (1 - tCharge * 0.5);
+      innerRingGroup.rotation.z = elapsed * (1.65 + tCharge * 7.6);
 
-      // 12 Dual-Material Arc-Reactor Blades Snap Radially Into Chassis
+      // 12 Dual-Material Arc-Reactor Blades Snap Into Place
       const clampedBlade = Math.max(0.01, Math.min(1.14, tBlades));
-      const bladeRadius = 6.8 - 4.82 * clampedBlade + tIris * 4.8;
+      const bladeRadius = 6.8 - 4.82 * clampedBlade + tIris * 5.2;
       for (let i = 0; i < bladeCount; i++) {
-        const a = (i / bladeCount) * Math.PI * 2 + (1 - clampedBlade) * 1.25;
-        const z = (1 - clampedBlade) * (i % 2 === 0 ? 3.6 : -3.6);
+        const a = (i / bladeCount) * Math.PI * 2 + (1 - clampedBlade) * 1.4;
+        const z = (1 - clampedBlade) * (i % 2 === 0 ? 3.8 : -3.8);
         dummy.position.set(Math.cos(a) * bladeRadius, Math.sin(a) * bladeRadius, z);
         dummy.rotation.set(0, 0, a - Math.PI / 2);
-        const s = 0.25 + 0.75 * Math.min(1, clampedBlade);
+        const s = 0.26 + 0.74 * Math.min(1, clampedBlade);
         dummy.scale.set(s, s, 1);
         dummy.updateMatrix();
         bladeMetal.setMatrixAt(i, dummy.matrix);
@@ -721,13 +789,15 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
       }
       bladeMetal.instanceMatrix.needsUpdate = true;
       bladeGlow.instanceMatrix.needsUpdate = true;
-      bladesGroup.rotation.z = -elapsed * (0.2 + tAssemble * 0.38 + tCharge * 3.2);
+      bladesGroup.rotation.z = -elapsed * (0.35 + tAssemble * 0.6 + tCharge * 4.2);
 
-      // Hex Aperture Gates expand cleanly past camera edges
-      hexGateA.scale.setScalar((2.1 - 1.1 * tHex) * (1 + tIris * 2.4));
-      hexGateA.rotation.z = elapsed * (0.18 + tCharge * 1.9);
-      hexGateB.scale.setScalar((0.4 + 0.6 * tHex) * (1 + tIris * 2.8));
-      hexGateB.rotation.z = Math.PI / 6 - elapsed * (0.14 + tCharge * 1.5);
+      // Triangular Core Homage + Hex Aperture Gates
+      triGate.scale.setScalar((0.35 + 0.65 * tHex) * (1 + tIris * 1.9));
+      triGate.rotation.z = Math.PI + elapsed * (0.5 + tCharge * 3.8);
+      hexGateA.scale.setScalar((2.1 - 1.1 * tHex) * (1 + tIris * 2.5));
+      hexGateA.rotation.z = elapsed * (0.32 + tCharge * 2.8);
+      hexGateB.scale.setScalar((0.4 + 0.6 * tHex) * (1 + tIris * 3.0));
+      hexGateB.rotation.z = Math.PI / 6 - elapsed * (0.24 + tCharge * 2.2);
 
       const updateWave = (
         w: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial },
@@ -742,21 +812,19 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
         }
         const ek = easeOutCubic(k);
         w.mesh.scale.setScalar(0.5 + ek * maxScale);
-        w.mat.opacity = (1 - k) * 0.65;
+        w.mat.opacity = (1 - k) * 0.72;
       };
-      updateWave(wave1, 0.1, 0.85, 7.2);
-      updateWave(wave2, 1.78, 0.72, 9.2);
-      updateWave(wave3, 2.02, 0.72, 12.2);
+      updateWave(wave1, 0.06, 0.52, 7.6);
+      updateWave(wave2, 1.02, 0.48, 9.8);
+      updateWave(wave3, 1.24, 0.5, 13.0);
 
       // Fine Pinpoint Starlight Dust
-      dustUniforms.uAlpha.value = Math.max(0.18, 0.86 - tIris * 0.5);
+      dustUniforms.uAlpha.value = Math.max(0.2, 0.88 - tIris * 0.52);
       const vArr = dustPosAttr.array as Float32Array;
       for (let i = 0; i < dustCount; i++) {
-        const swirl = pAngle[i] + elapsed * pSpeed[i] * (0.55 + tCharge * 2.2);
-        const r = pRadius[i] * (1.12 - 0.32 * tWake) + tCharge * (2.6 + pSeeds[i] * 5.0);
-        const z =
-          pZOffset[i] +
-          tCharge * (elapsed - 1.8) * (12.0 + pSeeds[i] * 16.0);
+        const swirl = pAngle[i] + elapsed * pSpeed[i] * (0.85 + tCharge * 3.2);
+        const r = pRadius[i] * (1.12 - 0.3 * tWake) + tCharge * (2.8 + pSeeds[i] * 5.2);
+        const z = pZOffset[i] + tCharge * (elapsed - 1.08) * (18.0 + pSeeds[i] * 22.0);
         const idx = i * 3;
         vArr[idx] = Math.cos(swirl) * r;
         vArr[idx + 1] = Math.sin(swirl) * r * (0.8 + 0.2 * tCharge);
@@ -764,17 +832,17 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
       }
       dustPosAttr.needsUpdate = true;
 
-      // Crisp Hyperspace Warp Laser Streaks
-      streakMat.opacity = Math.min(1.0, tAssemble * 0.42 + tCharge * 0.68);
+      // 280 HDR Hyperspace Warp Laser Streaks
+      streakMat.opacity = Math.min(1.0, tAssemble * 0.42 + tCharge * 0.72);
       const sPos = streakPosAttr.array as Float32Array;
       const sCol = streakColAttr.array as Float32Array;
-      const streakMult = 0.26 + tAssemble * 0.42 + tCharge * 6.5;
+      const streakMult = 0.42 + tAssemble * 0.65 + tCharge * 8.2;
 
       for (let i = 0; i < streakCount; i++) {
         const s = streakMeta[i];
         s.z += s.speed * dt * streakMult;
-        if (s.z > 14) s.z = -58 - Math.random() * 14;
-        const len = s.baseLen * (0.6 + tCharge * 13.5);
+        if (s.z > 14) s.z = -62 - Math.random() * 14;
+        const len = s.baseLen * (0.65 + tCharge * 14.0);
         const idx = i * 6;
         sPos[idx] = s.x;
         sPos[idx + 1] = s.y;
@@ -784,7 +852,7 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
         sPos[idx + 5] = s.z - len;
 
         const col = s.tint === 0 ? cPrimary : s.tint === 1 ? cSecondary : cAccent;
-        const hBoost = 1.0 + tCharge * 1.15;
+        const hBoost = 1.05 + tCharge * 1.25;
         sCol[idx] = col.r * hBoost;
         sCol[idx + 1] = col.g * hBoost;
         sCol[idx + 2] = col.b * hBoost;
@@ -795,25 +863,25 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
       streakPosAttr.needsUpdate = true;
       streakColAttr.needsUpdate = true;
 
-      // Cinema Camera Push + Iris Dive (always looking ahead along -Z!)
-      const shake = tCharge * (1 - tIris * 0.5) * 0.08;
+      // Cinema Camera Push + Iris Dive
+      const shake = tCharge * (1 - tIris * 0.5) * 0.095;
       const camZ =
-        14.8 -
-        easeOutCubic(seg(elapsed, 0.0, 1.85)) * 5.8 -
-        easeInCubic(seg(elapsed, 1.92, 3.05)) * 6.2;
+        14.2 -
+        easeOutCubic(seg(elapsed, 0.0, 1.12)) * 5.6 -
+        easeInCubic(seg(elapsed, 1.16, 1.94)) * 6.4;
 
       camera.position.set(
-        Math.sin(elapsed * 0.7) * 0.28 * (1 - tCharge) + Math.sin(elapsed * 53) * shake,
-        Math.cos(elapsed * 0.55) * 0.18 * (1 - tCharge) + Math.cos(elapsed * 47) * shake,
+        Math.sin(elapsed * 1.1) * 0.25 * (1 - tCharge) + Math.sin(elapsed * 59) * shake,
+        Math.cos(elapsed * 0.9) * 0.16 * (1 - tCharge) + Math.cos(elapsed * 51) * shake,
         camZ
       );
-      camera.rotation.z = -0.14 * (1 - tWake) + 0.05 * tCharge;
-      camera.fov = 45 + tCharge * 34;
+      camera.rotation.z = -0.15 * (1 - tWake) + 0.06 * tCharge;
+      camera.fov = 45 + tCharge * 37;
       camera.updateProjectionMatrix();
       camera.lookAt(0, reactor.position.y * (1 - tCharge * 0.65), camZ - 12.0);
 
       if (bloomPass) {
-        bloomPass.strength = 0.34 + tWake * 0.08 + tCharge * 0.28;
+        bloomPass.strength = 0.36 + tWake * 0.09 + tCharge * 0.32;
       }
 
       if (composer) composer.render();
@@ -840,7 +908,7 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
     <motion.div
       initial={{ opacity: 1, scale: 1 }}
       animate={exiting ? { opacity: 0, scale: 1.12 } : { opacity: 1, scale: 1 }}
-      transition={{ duration: 0.68, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
       onClick={triggerSkip}
       className="screen-only fixed inset-0 z-[200] flex select-none items-center justify-center overflow-hidden cursor-pointer"
       style={{ backgroundColor: pal.cssBg }}
@@ -855,7 +923,7 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
             className="h-40 w-40 rounded-full border-2 animate-spin"
             style={{
               borderColor: `${pal.cssPrimary} transparent ${pal.cssSecondary} transparent`,
-              animationDuration: '1.8s',
+              animationDuration: '1.2s',
               boxShadow: `0 0 40px ${pal.cssPrimary}44`,
             }}
           />
@@ -870,38 +938,24 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
         ref={flashRef}
         className="pointer-events-none absolute inset-0 opacity-0"
         style={{
-          background: `radial-gradient(circle at 50% 44%, ${pal.cssPrimary}bb 0%, ${pal.cssSecondary}55 34%, transparent 68%)`,
+          background: `radial-gradient(circle at 50% 44%, ${pal.cssPrimary}cc 0%, ${pal.cssSecondary}55 34%, transparent 68%)`,
         }}
         aria-hidden="true"
       />
 
-      {/* Obsidian bottom scrim ensures razor-sharp title & progress contrast */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'linear-gradient(180deg, rgba(2,4,9,0.35) 0%, transparent 20%, transparent 62%, rgba(2,4,9,0.88) 88%, rgba(2,4,9,0.96) 100%), radial-gradient(ellipse at center, transparent 48%, rgba(2,4,9,0.72) 100%)',
+            'linear-gradient(180deg, rgba(2,4,9,0.28) 0%, transparent 18%, transparent 64%, rgba(2,4,9,0.88) 88%, rgba(2,4,9,0.97) 100%), radial-gradient(ellipse at center, transparent 48%, rgba(2,4,9,0.72) 100%)',
         }}
         aria-hidden="true"
       />
 
-      {/* Clean SR Emblem (no corner dot) visible from frame 0 */}
-      <div className="pointer-events-none absolute top-6 left-1/2 -translate-x-1/2 sm:top-7">
-        <div
-          className="flex h-10 w-10 items-center justify-center rounded-xl border bg-[#060E1E]/85 backdrop-blur-sm"
-          style={{
-            borderColor: `${pal.cssPrimary}66`,
-            boxShadow: `0 0 24px ${pal.cssPrimary}2e`,
-          }}
-        >
-          <span className="font-display text-sm font-bold tracking-tight text-white">SR</span>
-        </div>
-      </div>
-
-      {/* Lower-Center Title Lockup & Hairline Loader */}
+      {/* Pure unobstructed top — zero SR badge clutter! */}
       <div
         ref={titleWrapRef}
-        className="pointer-events-none absolute bottom-10 left-1/2 w-full max-w-xl -translate-x-1/2 px-6 text-center opacity-0 sm:bottom-12"
+        className="pointer-events-none absolute bottom-10 left-1/2 w-full max-w-xl -translate-x-1/2 px-6 text-center opacity-0 sm:bottom-11"
         style={{ willChange: 'transform, opacity, letter-spacing' }}
       >
         <h2
@@ -912,13 +966,21 @@ export function BootPreloader({ theme, onReveal, onComplete }: BootPreloaderProp
         >
           SUMIT RAJ
         </h2>
+        <div
+          ref={sweepLineRef}
+          className="mx-auto mt-2.5 h-[1px] w-44 origin-center rounded-full sm:w-56"
+          style={{
+            transform: 'scaleX(0)',
+            background: `linear-gradient(90deg, transparent, ${pal.cssPrimary}, ${pal.cssSecondary}, ${pal.cssAccent}, transparent)`,
+          }}
+        />
         <p className="mt-2 font-mono-tech text-[10px] tracking-[0.26em] text-slate-300/90 sm:text-[11px]">
           APPLIED AI {'\u00b7'} DATA ANALYTICS {'\u00b7'} FULL-STACK
         </p>
 
         <div className="mx-auto mt-4 w-56 sm:w-64">
           <div className="mb-1.5 flex items-center justify-between font-mono-tech text-[9px] tracking-[0.22em] text-slate-400">
-            <span ref={phaseTextRef}>IGNITING CORE</span>
+            <span ref={phaseTextRef}>IGNITING</span>
             <span ref={pctRef} style={{ color: pal.cssPrimary }}>
               0%
             </span>
