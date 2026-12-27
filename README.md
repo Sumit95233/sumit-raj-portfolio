@@ -9,7 +9,7 @@ Interactive 3D developer portfolio built with **React 19**, **TypeScript**, **Ta
 - **Selected Work & Case Study Modals:** 8 verified repositories including **Clinical Risk AI**, **DocSy**, **ClueGrid**, **Serve-X**, and **Forest Cover Classification (581K plots)** — with real screenshots, architecture summaries, evaluation tables, and live links.
 - **Interactive RAG Lab:** Click-through 5-stage visualizer of DocSy's zero-hallucination Hybrid RRF RAG pipeline (`hit@5 = 1.00`, `MRR = 0.93`, `8/8` refusal).
 - **Recruiter Fast-Track & FAQ:** Role-fit lens (`Applied AI / RAG`, `Data Analyst`, `Full-Stack Engineer`), one-click summary copy, friendly Quick Answers FAQ, and A4 printable Resume PDF (`window.print()`).
-- **Dual-Mode Contact Form:** Send messages directly from the site via FormSubmit AJAX (no email client required), OR launch pre-filled Gmail Web / default Email App / WhatsApp / Call with one click.
+- **Instant Zero-Wait Contact Form:** One-click pre-filled **Gmail Web**, **WhatsApp**, **Email App (`mailto:`)**, and Copy — plus optional plug-and-play silent direct send by setting `VITE_WEB3FORMS_KEY` or `VITE_FORMSPREE_URL` in Vercel (with 8s AbortController timeout).
 
 ## Tech Stack
 

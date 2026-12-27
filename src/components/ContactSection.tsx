@@ -22,7 +22,9 @@ interface ContactSectionProps {
   onPrintResume: () => void;
 }
 
-const FORMSUBMIT_ENDPOINT = `https://formsubmit.co/ajax/${PROFILE.email}`;
+const WEB3FORMS_KEY = (import.meta.env.VITE_WEB3FORMS_KEY as string | undefined)?.trim() || '';
+const FORMSPREE_URL = (import.meta.env.VITE_FORMSPREE_URL as string | undefined)?.trim() || '';
+const HAS_DIRECT_RELAY = Boolean(WEB3FORMS_KEY || FORMSPREE_URL);
 
 export function ContactSection({ onCopy, onPrintResume }: ContactSectionProps) {
   const [name, setName] = useState('');
@@ -42,83 +44,102 @@ export function ContactSection({ onCopy, onPrintResume }: ContactSectionProps) {
     return `Hi Sumit,\n\n${message.trim()}\n\nBest,\n${who}${org}${reply}`;
   };
 
-  const openMailto = () => {
+  const validate = () => {
     if (!message.trim()) {
       setStatus('error');
       setFeedback('Please type a short message first.');
-      return;
+      return false;
     }
+    return true;
+  };
+
+  const openGmail = () => {
+    if (!validate()) return;
+    const subject = encodeURIComponent(buildSubject());
+    const body = encodeURIComponent(buildBrief());
+    const url = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(PROFILE.email)}&su=${subject}&body=${body}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setStatus('sent');
+    setFeedback('Opened in Gmail with your message pre-filled — just hit Send!');
+    onCopy(buildBrief(), 'Opened Gmail & message copied as backup!');
+  };
+
+  const openWhatsApp = () => {
+    if (!validate()) return;
+    const text = encodeURIComponent(buildBrief());
+    window.open(`${PROFILE.whatsappHref}?text=${text}`, '_blank', 'noopener,noreferrer');
+    setStatus('sent');
+    setFeedback('Opened WhatsApp with your message pre-filled!');
+  };
+
+  const openMailto = () => {
+    if (!validate()) return;
     const subject = encodeURIComponent(buildSubject());
     const body = encodeURIComponent(buildBrief());
     window.location.href = `mailto:${PROFILE.email}?subject=${subject}&body=${body}`;
     onCopy(buildBrief(), 'Opened in your email app & ready!');
   };
 
-  const openGmail = () => {
-    if (!message.trim()) {
-      setStatus('error');
-      setFeedback('Please type a short message first.');
-      return;
-    }
-    const subject = encodeURIComponent(buildSubject());
-    const body = encodeURIComponent(buildBrief());
-    const url = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(PROFILE.email)}&su=${subject}&body=${body}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
-  };
-
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!message.trim()) {
-      setStatus('error');
-      setFeedback('Please add a short note about the role or project first.');
+    if (!validate()) return;
+
+    // If no direct relay API key is configured, immediately launch Gmail Web (0ms, zero hanging!)
+    if (!HAS_DIRECT_RELAY) {
+      openGmail();
       return;
     }
+
     setStatus('sending');
     setFeedback(null);
 
-    try {
-      const payload: Record<string, string> = {
-        name: name.trim() || 'Portfolio Visitor',
-        company: company.trim() || '—',
-        email: email.trim() || 'Not provided (anonymous direct message)',
-        message: message.trim(),
-        _subject: buildSubject(),
-        _template: 'table',
-        _captcha: 'false',
-      };
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 8000);
 
-      const res = await fetch(FORMSUBMIT_ENDPOINT, {
+    try {
+      const endpoint = WEB3FORMS_KEY ? 'https://api.web3forms.com/submit' : FORMSPREE_URL;
+      const bodyPayload = WEB3FORMS_KEY
+        ? {
+            access_key: WEB3FORMS_KEY,
+            subject: buildSubject(),
+            from_name: name.trim() || 'Portfolio Visitor',
+            email: email.trim() || 'noreply@portfolio.local',
+            replyto: email.trim() || undefined,
+            company: company.trim() || '—',
+            message: message.trim(),
+          }
+        : {
+            name: name.trim() || 'Portfolio Visitor',
+            company: company.trim() || '—',
+            email: email.trim() || undefined,
+            message: message.trim(),
+            _subject: buildSubject(),
+          };
+
+      const res = await fetch(endpoint, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify(payload),
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(bodyPayload),
+        signal: controller.signal,
       });
 
-      const data = (await res.json().catch(() => ({}))) as { success?: boolean | string; message?: string };
-
-      if (res.ok && (data.success === true || data.success === 'true')) {
-        setStatus('sent');
-        setFeedback('Message delivered straight to Sumit’s inbox! He’ll get back to you soon.');
-        setName('');
-        setCompany('');
-        setEmail('');
-        setMessage('');
-        onCopy('Sent!', 'Message delivered to Sumit!');
-      } else if (data.message && /confirm|activate/i.test(data.message)) {
-        setStatus('sent');
-        setFeedback(
-          'Submitted! First-time form activation link was sent to Sumit’s email — you can also click "Open Gmail" below for instant delivery.'
-        );
-      } else {
-        throw new Error(data.message || 'Unable to send right now.');
+      const data = (await res.json().catch(() => ({}))) as { success?: boolean; ok?: boolean };
+      if (!res.ok || (data.success === false && !data.ok)) {
+        throw new Error('Relay returned error');
       }
+
+      setStatus('sent');
+      setFeedback('Message delivered straight to Sumit’s inbox!');
+      setName('');
+      setCompany('');
+      setEmail('');
+      setMessage('');
+      onCopy('Sent!', 'Message delivered to Sumit!');
     } catch {
       setStatus('error');
-      setFeedback(
-        'Direct send is temporarily blocked (adblocker or network). Click "Open Gmail" or "Email App" below to send immediately!'
-      );
+      setFeedback('Direct send timed out. Use "Send via Gmail" or "WhatsApp" below for instant delivery!');
+    } finally {
+      window.clearTimeout(timeoutId);
     }
   };
 
@@ -147,7 +168,7 @@ export function ContactSection({ onCopy, onPrintResume }: ContactSectionProps) {
             Available for <strong className="text-slate-200">Data Analyst</strong>,{' '}
             <strong className="text-slate-200">Applied AI / RAG</strong>, and{' '}
             <strong className="text-slate-200">Full-Stack Engineer</strong> internships &amp; full-time roles.
-            Send a message directly here — or via your own Gmail / WhatsApp.
+            Message instantly via Gmail, WhatsApp, or your email app.
           </p>
         </motion.div>
 
@@ -299,14 +320,16 @@ export function ContactSection({ onCopy, onPrintResume }: ContactSectionProps) {
             </div>
           </div>
 
-          {/* Dual-Mode Message Composer (Direct Web Send + Gmail/Email App) */}
+          {/* Instant Zero-Hang Message Composer */}
           <SpotlightCard accent="cyan" tilt={false} className="p-6 lg:col-span-5">
             <div className="mb-1 font-mono-tech text-[11px] uppercase tracking-[0.2em] text-[var(--theme-primary)]">
               Send a Message
             </div>
-            <h3 className="font-display text-xl font-bold text-white">Direct or via your email</h3>
+            <h3 className="font-display text-xl font-bold text-white">Instant, zero-wait outreach</h3>
             <p className="mt-1 text-xs text-slate-400">
-              Send directly right here (no email app needed) — or launch Gmail / your mail client with one click.
+              {HAS_DIRECT_RELAY
+                ? 'Send directly right here — or launch Gmail / WhatsApp in one click.'
+                : 'Type once and send instantly via Gmail, WhatsApp, or your email app — pre-filled and zero stuck spinners.'}
             </p>
 
             <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
@@ -340,7 +363,7 @@ export function ContactSection({ onCopy, onPrintResume }: ContactSectionProps) {
                 value={message}
                 onChange={(e) => {
                   setMessage(e.target.value);
-                  if (status === 'error') {
+                  if (status !== 'idle') {
                     setStatus('idle');
                     setFeedback(null);
                   }
@@ -370,12 +393,17 @@ export function ContactSection({ onCopy, onPrintResume }: ContactSectionProps) {
                 {status === 'sending' ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    Sending directly...
+                    Sending...
                   </>
-                ) : (
+                ) : HAS_DIRECT_RELAY ? (
                   <>
                     <Send className="h-3.5 w-3.5" />
                     Send Message Directly
+                  </>
+                ) : (
+                  <>
+                    <Mail className="h-3.5 w-3.5" />
+                    Send via Gmail (Instant)
                   </>
                 )}
               </button>
@@ -383,11 +411,11 @@ export function ContactSection({ onCopy, onPrintResume }: ContactSectionProps) {
               <div className="flex flex-wrap gap-2 pt-0.5">
                 <button
                   type="button"
-                  onClick={openGmail}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3 py-2 text-[11px] font-medium text-slate-200 transition hover:border-[#FF6B35]/50 hover:text-[#FF8B5E] cursor-pointer"
+                  onClick={openWhatsApp}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-[#10B981]/40 bg-[#10B981]/10 px-3 py-2 text-[11px] font-semibold text-[#10B981] transition hover:bg-[#10B981]/20 cursor-pointer"
                 >
-                  <Mail className="h-3.5 w-3.5" />
-                  Send via Gmail
+                  <MessageSquare className="h-3.5 w-3.5" />
+                  WhatsApp
                 </button>
                 <button
                   type="button"
@@ -400,11 +428,7 @@ export function ContactSection({ onCopy, onPrintResume }: ContactSectionProps) {
                 <button
                   type="button"
                   onClick={() => {
-                    if (!message.trim()) {
-                      setStatus('error');
-                      setFeedback('Type a message to copy first.');
-                      return;
-                    }
+                    if (!validate()) return;
                     onCopy(buildBrief(), 'Message copied to clipboard!');
                   }}
                   className="inline-flex items-center justify-center rounded-full border border-white/15 bg-white/[0.04] px-3 py-2 text-slate-200 hover:border-[var(--theme-primary)]/50 hover:text-[var(--theme-primary)] cursor-pointer"
