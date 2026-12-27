@@ -13,7 +13,6 @@ import {
 import { HERO_KPIS, HERO_LOGS, PROFILE } from '../data/portfolioData';
 import { HeroScene3D, type ReactorTheme } from './HeroScene3D';
 import { AnimatedCounter } from './AnimatedCounter';
-import { Magnetic } from './Magnetic';
 import { ScrambleText } from './ScrambleText';
 
 interface HeroSectionProps {
@@ -148,17 +147,14 @@ export function HeroSection({ onCopy, reactorTheme, introReady = true }: HeroSec
             transition={{ duration: 0.65, delay: 0.3 }}
             className="mt-7 flex flex-wrap items-center gap-3"
           >
-            <Magnetic>
               <a
                 href="#projects"
-                className="group inline-flex items-center gap-2 rounded-full theme-glow-btn px-6 py-3 text-sm font-bold text-[#03050A] transition hover:scale-[1.03]"
+                className="group inline-flex items-center gap-2 rounded-full theme-glow-btn px-6 py-3 text-sm font-bold text-[#03050A] transition hover:brightness-110"
               >
                 <span>Explore Projects</span>
                 <ArrowDownRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:translate-y-0.5" />
               </a>
-            </Magnetic>
 
-            <Magnetic strength={0.22}>
               <a
                 href={PROFILE.githubUrl}
                 target="_blank"
@@ -168,9 +164,7 @@ export function HeroSection({ onCopy, reactorTheme, introReady = true }: HeroSec
                 <Github className="h-4 w-4" />
                 <span>GitHub</span>
               </a>
-            </Magnetic>
 
-            <Magnetic strength={0.22}>
               <a
                 href={PROFILE.linkedinUrl}
                 target="_blank"
@@ -180,7 +174,6 @@ export function HeroSection({ onCopy, reactorTheme, introReady = true }: HeroSec
                 <Linkedin className="h-4 w-4" />
                 <span>LinkedIn</span>
               </a>
-            </Magnetic>
           </motion.div>
 
           {/* Direct recruiter contact quick-copy pills */}
