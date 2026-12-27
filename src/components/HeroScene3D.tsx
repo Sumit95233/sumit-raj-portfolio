@@ -567,45 +567,53 @@ export function HeroScene3D({ theme, onWarpChange, paused: externalPaused = fals
     let scrollFactor = 0;
     let warpTarget = 0;
     let warpValue = 0;
+    let burstLife = 0;
+    let lastWarpReported = false;
+
+    const raycaster = new THREE.Raycaster();
+    const ndcPointer = new THREE.Vector2();
+    const isInteractive = (el: EventTarget | null) =>
+      (el as HTMLElement | null)?.closest?.('a, button, input, textarea, [role="dialog"]');
+
+    // Pixel-exact 3D raycast strictly against the central glowing hexagon (crystal) mesh only
+    const hitsCenterHexagon = (clientX: number, clientY: number) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return false;
+      ndcPointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      ndcPointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(ndcPointer, camera);
+      return raycaster.intersectObject(crystal, false).length > 0;
+    };
+
+    const setHoverCursor = (active: boolean) => {
+      const host = container.parentElement;
+      if (!host) return;
+      host.style.cursor = active ? 'pointer' : '';
+    };
 
     const onPointerMove = (e: PointerEvent) => {
       pointer.tx = (e.clientX / window.innerWidth) * 2 - 1;
       pointer.ty = -(e.clientY / window.innerHeight) * 2 + 1;
-    };
-    const isInteractive = (el: EventTarget | null) =>
-      (el as HTMLElement | null)?.closest?.('a, button, input, textarea, [role="dialog"]');
-
-    // Exact 3D -> 2D screen-space center hit-test for the spinning reactor core
-    const projCenter = new THREE.Vector3();
-    const projEdge = new THREE.Vector3();
-    const isInsideReactorCore = (clientX: number, clientY: number) => {
-      const rect = renderer.domElement.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return false;
-      reactor.getWorldPosition(projCenter);
-      projEdge.copy(projCenter);
-      projEdge.x += 1.35 * reactor.scale.x;
-      projCenter.project(camera);
-      projEdge.project(camera);
-      const cx = rect.left + (projCenter.x * 0.5 + 0.5) * rect.width;
-      const cy = rect.top + (-projCenter.y * 0.5 + 0.5) * rect.height;
-      const ex = rect.left + (projEdge.x * 0.5 + 0.5) * rect.width;
-      const ey = rect.top + (-projEdge.y * 0.5 + 0.5) * rect.height;
-      const hitRadius = THREE.MathUtils.clamp(Math.hypot(ex - cx, ey - cy), 56, 132);
-      return Math.hypot(clientX - cx, clientY - cy) <= hitRadius;
+      if (externalPausedRef.current || isInteractive(e.target) || window.scrollY > window.innerHeight * 0.85) {
+        setHoverCursor(false);
+        return;
+      }
+      setHoverCursor(hitsCenterHexagon(e.clientX, e.clientY));
     };
 
     const onPointerDown = (e: PointerEvent) => {
       if (externalPausedRef.current || isInteractive(e.target) || window.scrollY > window.innerHeight * 0.85) return;
-      if (!isInsideReactorCore(e.clientX, e.clientY)) return;
+      if (!hitsCenterHexagon(e.clientX, e.clientY)) return;
       warpTarget = 1;
+      burstLife = 1.0;
       waveLife = 1.0;
-      warpCallbackRef.current?.(true);
+      if (!lastWarpReported) {
+        lastWarpReported = true;
+        warpCallbackRef.current?.(true);
+      }
     };
     const onPointerUp = () => {
-      if (warpTarget > 0) {
-        warpTarget = 0;
-        warpCallbackRef.current?.(false);
-      }
+      warpTarget = 0;
     };
     const onScroll = () => {
       scrollFactor = Math.min(window.scrollY / Math.max(window.innerHeight, 1), 1.4);
@@ -701,7 +709,13 @@ export function HeroScene3D({ theme, onWarpChange, paused: externalPaused = fals
       const dampW = 1 - Math.exp(-6.2 * dt);
       pointer.x += (pointer.tx - pointer.x) * dampP;
       pointer.y += (pointer.ty - pointer.y) * dampP;
-      warpValue += (warpTarget - warpValue) * dampW;
+      if (burstLife > 0) burstLife = Math.max(0, burstLife - dt * 0.92);
+      const activeWarp = warpTarget > 0 || burstLife > 0.08 ? 1 : 0;
+      if ((activeWarp === 1) !== lastWarpReported) {
+        lastWarpReported = activeWarp === 1;
+        warpCallbackRef.current?.(lastWarpReported);
+      }
+      warpValue += (activeWarp - warpValue) * dampW;
 
       if (bloomPass) {
         bloomPass.strength = 0.44 + warpValue * 0.66 + waveLife * 0.4;
@@ -826,6 +840,7 @@ export function HeroScene3D({ theme, onWarpChange, paused: externalPaused = fals
       window.removeEventListener('pointercancel', onPointerUp);
       window.removeEventListener('scroll', onScroll);
       document.removeEventListener('visibilitychange', onVisibility);
+      setHoverCursor(false);
       resizeObs.disconnect();
 
       disposables.forEach((d) => d.dispose());
