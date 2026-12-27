@@ -7,47 +7,35 @@ export function NeonDivider() {
 
   const { scrollYProgress } = useScroll({
     target: ref,
-    offset: ['start 95%', 'end 20%'],
+    offset: ['start 92%', 'end 12%'],
   });
 
-  const beamScale = useTransform(scrollYProgress, [0, 0.55, 1], [0.06, 1, 0.72]);
-  const beamOpacity = useTransform(scrollYProgress, [0, 0.35, 0.8, 1], [0.15, 1, 0.9, 0.3]);
-  const diamondScale = useTransform(scrollYProgress, [0.15, 0.55, 0.95], [0.4, 1.25, 0.5]);
-  const diamondRot = useTransform(scrollYProgress, [0, 1], [45, 225]);
-  const leftPulseX = useTransform(scrollYProgress, [0, 0.65], ['-42%', '0%']);
-  const rightPulseX = useTransform(scrollYProgress, [0, 0.65], ['42%', '0%']);
+  // Ultra-clean hairline track with a silky traveling light trace — zero diamond clutter!
+  const beamX = useTransform(scrollYProgress, [0, 1], ['-65%', '65%']);
+  const beamOpacity = useTransform(scrollYProgress, [0, 0.25, 0.75, 1], [0, 0.95, 0.95, 0]);
 
   if (reduced) {
     return (
-      <div className="relative flex items-center justify-center py-1" aria-hidden="true">
-        <div className="neon-divider" />
+      <div className="relative mx-auto flex max-w-6xl items-center px-6 py-2" aria-hidden="true">
+        <div className="h-px w-full bg-white/[0.08]" />
       </div>
     );
   }
 
   return (
-    <div ref={ref} className="relative flex h-6 items-center justify-center overflow-hidden" aria-hidden="true">
-      <motion.div
-        style={{ scaleX: beamScale, opacity: beamOpacity, willChange: 'transform, opacity' }}
-        className="neon-divider origin-center"
-      />
-      <motion.span
-        style={{ x: leftPulseX, opacity: beamOpacity, background: 'linear-gradient(90deg, transparent, var(--theme-primary))' }}
-        className="pointer-events-none absolute h-[2px] w-24 rounded-full"
-      />
-      <motion.span
-        style={{ x: rightPulseX, opacity: beamOpacity, background: 'linear-gradient(90deg, var(--theme-accent), transparent)' }}
-        className="pointer-events-none absolute h-[2px] w-24 rounded-full"
-      />
-      <motion.span
-        style={{
-          scale: diamondScale,
-          rotate: diamondRot,
-          borderColor: 'var(--theme-primary)',
-          boxShadow: '0 0 12px rgba(var(--theme-primary-rgb), 0.7)',
-        }}
-        className="pointer-events-none absolute h-2.5 w-2.5 border bg-[#03050A]"
-      />
+    <div ref={ref} className="relative mx-auto flex h-4 max-w-6xl items-center overflow-hidden px-4 sm:px-6" aria-hidden="true">
+      <div className="relative h-px w-full overflow-hidden bg-gradient-to-r from-transparent via-white/[0.11] to-transparent">
+        <motion.div
+          style={{
+            x: beamX,
+            opacity: beamOpacity,
+            background:
+              'linear-gradient(90deg, transparent 0%, rgba(var(--theme-primary-rgb), 0.75) 42%, rgba(var(--theme-secondary-rgb), 0.85) 58%, transparent 100%)',
+            willChange: 'transform, opacity',
+          }}
+          className="h-full w-full"
+        />
+      </div>
     </div>
   );
 }

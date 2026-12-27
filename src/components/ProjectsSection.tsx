@@ -97,7 +97,7 @@ export function ProjectsSection({ onSelectProject }: ProjectsSectionProps) {
                 <motion.div
                   key={project.id}
                   layout
-                  initial={{ opacity: 0, y: 34, rotateX: 14, scale: 0.95 }}
+                  initial={{ opacity: 0, y: 26, rotateX: 5, scale: 0.975 }}
                   whileInView={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
                   viewport={{ once: true, amount: 0.08 }}
                   exit={{ opacity: 0, scale: 0.96 }}

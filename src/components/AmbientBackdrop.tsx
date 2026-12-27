@@ -2,66 +2,117 @@
 import * as THREE from 'three';
 import type { ReactorTheme } from './HeroScene3D';
 
-interface BackdropPalette {
-  primary: number;
-  secondary: number;
-  accent: number;
-  orbA: string;
-  orbB: string;
+interface AuroraPalette {
+  a: number;
+  b: number;
+  c: number;
+  cssA: string;
+  cssB: string;
 }
 
-const PALETTES: Record<ReactorTheme, BackdropPalette> = {
+const PALETTES: Record<ReactorTheme, AuroraPalette> = {
   cyan: {
-    primary: 0x00f0ff,
-    secondary: 0x8b5cf6,
-    accent: 0xff6b35,
-    orbA: 'rgba(0, 240, 255, 0.095)',
-    orbB: 'rgba(139, 92, 246, 0.095)',
+    a: 0x00f0ff,
+    b: 0x7c3aed,
+    c: 0xff6b35,
+    cssA: 'rgba(0, 240, 255, 0.08)',
+    cssB: 'rgba(124, 58, 237, 0.08)',
   },
   crimson: {
-    primary: 0xff1e56,
-    secondary: 0xff9f1c,
-    accent: 0xc026d3,
-    orbA: 'rgba(255, 30, 86, 0.095)',
-    orbB: 'rgba(255, 159, 28, 0.08)',
+    a: 0xff1e56,
+    b: 0xff9f1c,
+    c: 0xb5179e,
+    cssA: 'rgba(255, 30, 86, 0.08)',
+    cssB: 'rgba(255, 159, 28, 0.07)',
   },
   emerald: {
-    primary: 0x00ff87,
-    secondary: 0x00d2ff,
-    accent: 0xa855f7,
-    orbA: 'rgba(0, 255, 135, 0.085)',
-    orbB: 'rgba(0, 210, 255, 0.085)',
+    a: 0x00ff87,
+    b: 0x00d2ff,
+    c: 0x7c3aed,
+    cssA: 'rgba(0, 255, 135, 0.07)',
+    cssB: 'rgba(0, 210, 255, 0.07)',
   },
 };
 
-const GRID_VERT = /* glsl */ `
+const VERT = /* glsl */ `
   varying vec2 vUv;
   void main() {
     vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    gl_Position = vec4(position.xy, 0.0, 1.0);
   }
 `;
 
-const GRID_FRAG = /* glsl */ `
+// Sculptural Apple/Stripe-inspired flowing volumetric silk ribbons + calm panning studio glow
+const FRAG = /* glsl */ `
+  precision highp float;
+  uniform float uTime;
   uniform float uScroll;
+  uniform vec2 uRes;
+  uniform vec2 uMouse;
   uniform vec3 uColorA;
   uniform vec3 uColorB;
+  uniform vec3 uColorC;
   varying vec2 vUv;
+
+  float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+  }
+
+  float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash(i);
+    float b = hash(i + vec2(1.0, 0.0));
+    float c = hash(i + vec2(0.0, 1.0));
+    float d = hash(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  }
+
   void main() {
-    vec2 g = vec2(vUv.x * 22.0, vUv.y * 30.0 - uScroll * 2.8);
-    vec2 f = abs(fract(g - 0.5) - 0.5);
-    float line = 1.0 - smoothstep(0.015, 0.045, min(f.x, f.y));
-    float fadeDepth = smoothstep(0.0, 0.24, vUv.y) * smoothstep(1.0, 0.28, vUv.y);
-    float fadeEdge = smoothstep(0.0, 0.22, vUv.x) * smoothstep(1.0, 0.78, vUv.x);
-    vec3 col = mix(uColorA, uColorB, vUv.y);
-    float alpha = line * fadeDepth * fadeEdge * 0.26;
+    vec2 uv = vUv;
+    float aspect = uRes.x / max(uRes.y, 1.0);
+    vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
+
+    float t = uTime * 0.22;
+    float s = uScroll * 0.55;
+
+    // Gentle panning studio light pools that drift smoothly as you scroll through sections
+    vec2 orbA = vec2(sin(s * 0.85) * 0.58 * aspect * 0.55, cos(s * 0.55) * 0.28 + 0.12) + uMouse * 0.08;
+    vec2 orbB = vec2(-sin(s * 0.65 + 1.2) * 0.62 * aspect * 0.55, -cos(s * 0.45) * 0.26 - 0.12) - uMouse * 0.06;
+    vec2 orbC = vec2(cos(s * 0.72 + 2.4) * 0.48 * aspect * 0.45, sin(s * 0.9) * 0.34);
+
+    float glowA = exp(-dot(p - orbA, p - orbA) * 2.15) * 0.16;
+    float glowB = exp(-dot(p - orbB, p - orbB) * 1.95) * 0.145;
+    float glowC = exp(-dot(p - orbC, p - orbC) * 2.8) * 0.075;
+
+    // Two sculptural silky wave ribbons curving calmly across deep obsidian glass
+    float n1 = noise(vec2(p.x * 1.35 + t * 0.6 + s * 0.28, s * 0.45)) - 0.5;
+    float wave1Y = sin(p.x * 1.45 - t * 1.1 + s * 1.05) * 0.19 + n1 * 0.14;
+    float d1 = abs(p.y - wave1Y + 0.06);
+    float ribbon1 = exp(-d1 * 18.0) * 0.18 + exp(-d1 * 4.5) * 0.045;
+
+    float n2 = noise(vec2(p.x * 1.1 - t * 0.5 - s * 0.22, s * 0.38 + 4.2)) - 0.5;
+    float wave2Y = cos(p.x * 1.2 + t * 0.95 - s * 0.92) * 0.23 + n2 * 0.16;
+    float d2 = abs(p.y - wave2Y - 0.08);
+    float ribbon2 = exp(-d2 * 16.0) * 0.14 + exp(-d2 * 4.2) * 0.038;
+
+    vec3 col = vec3(0.0);
+    col += uColorA * (glowA + ribbon1 * 0.85);
+    col += uColorB * (glowB + ribbon2 * 0.95);
+    col += mix(uColorC, uColorA, 0.45) * (glowC + ribbon1 * 0.18 * smoothstep(0.0, 1.0, uv.x));
+
+    // Delicate horizontal light fade near edges so center cards shine cleanly
+    float softVignette = smoothstep(1.38, 0.22, length(p * vec2(0.75, 1.05)));
+    col *= (0.58 + 0.42 * softVignette);
+
+    float alpha = clamp(length(col) * 1.4, 0.0, 0.92);
     gl_FragColor = vec4(col, alpha);
   }
 `;
 
 export function AmbientBackdrop({ theme }: { theme: ReactorTheme }) {
   const mountRef = useRef<HTMLDivElement>(null);
-  const wrapRef = useRef<HTMLDivElement>(null);
   const themeRef = useRef<ReactorTheme>(theme);
   const [fallback, setFallback] = useState(false);
 
@@ -76,16 +127,6 @@ export function AmbientBackdrop({ theme }: { theme: ReactorTheme }) {
     const container = mountRef.current;
     if (!container) return;
 
-    const disposables: Array<{ dispose: () => void }> = [];
-    const track = <T extends { dispose: () => void }>(item: T): T => {
-      disposables.push(item);
-      return item;
-    };
-
-    const width = container.clientWidth || window.innerWidth;
-    const height = container.clientHeight || window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
-
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
@@ -98,168 +139,62 @@ export function AmbientBackdrop({ theme }: { theme: ReactorTheme }) {
       return;
     }
 
-    renderer.setPixelRatio(dpr);
-    renderer.setSize(width, height);
+    const width = container.clientWidth || window.innerWidth;
+    const height = container.clientHeight || window.innerHeight;
+    // Half-res shader looks silky smooth (natural optical softness!) at near-zero GPU cost
+    renderer.setPixelRatio(1);
+    renderer.setSize(Math.max(1, Math.floor(width * 0.65)), Math.max(1, Math.floor(height * 0.65)), false);
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
     renderer.setClearColor(0x000000, 0);
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(58, width / height, 0.1, 140);
-    camera.position.set(0, 0, 12);
+    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
     const palInit = PALETTES[themeRef.current];
-    const currPrimary = new THREE.Color(palInit.primary);
-    const currSecondary = new THREE.Color(palInit.secondary);
-    const currAccent = new THREE.Color(palInit.accent);
-    const targPrimary = new THREE.Color();
-    const targSecondary = new THREE.Color();
-    const targAccent = new THREE.Color();
+    const currA = new THREE.Color(palInit.a);
+    const currB = new THREE.Color(palInit.b);
+    const currC = new THREE.Color(palInit.c);
+    const targA = new THREE.Color();
+    const targB = new THREE.Color();
+    const targC = new THREE.Color();
 
-    // 1. Infinite Perspective Floor + Ceiling Neon Cyber Grid
-    const gridUniforms = {
+    const uniforms = {
+      uTime: { value: 0 },
       uScroll: { value: 0 },
-      uColorA: { value: currPrimary.clone() },
-      uColorB: { value: currSecondary.clone() },
+      uRes: { value: new THREE.Vector2(width, height) },
+      uMouse: { value: new THREE.Vector2(0, 0) },
+      uColorA: { value: currA.clone() },
+      uColorB: { value: currB.clone() },
+      uColorC: { value: currC.clone() },
     };
-    const gridMat = track(
-      new THREE.ShaderMaterial({
-        vertexShader: GRID_VERT,
-        fragmentShader: GRID_FRAG,
-        uniforms: gridUniforms,
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-      })
-    );
-    const gridGeo = track(new THREE.PlaneGeometry(54, 62, 1, 1));
-    const floorGrid = new THREE.Mesh(gridGeo, gridMat);
-    floorGrid.rotation.x = -Math.PI / 2;
-    floorGrid.position.set(0, -7.2, -16);
-    const ceilGrid = new THREE.Mesh(gridGeo, gridMat);
-    ceilGrid.rotation.x = Math.PI / 2;
-    ceilGrid.position.set(0, 7.2, -16);
-    scene.add(floorGrid, ceilGrid);
 
-    // 2. 16 Floating 3D Geometric Relics framing left & right scroll corridor
-    const octGeo = track(new THREE.OctahedronGeometry(1.1, 0));
-    const icoGeo = track(new THREE.IcosahedronGeometry(1.25, 0));
-    const torGeo = track(new THREE.TorusGeometry(1.45, 0.04, 8, 32));
-    const hexPts: THREE.Vector3[] = [];
-    for (let i = 0; i <= 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      hexPts.push(new THREE.Vector3(Math.cos(a) * 1.6, Math.sin(a) * 1.6, 0));
-    }
-    const hexGeo = track(new THREE.BufferGeometry().setFromPoints(hexPts));
+    const geo = new THREE.PlaneGeometry(2, 2);
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: VERT,
+      fragmentShader: FRAG,
+      uniforms,
+      transparent: true,
+      depthWrite: false,
+    });
+    scene.add(new THREE.Mesh(geo, mat));
 
-    interface Relic {
-      obj: THREE.Object3D;
-      mat: THREE.Material & { color: THREE.Color; opacity: number };
-      baseX: number;
-      baseY: number;
-      baseZ: number;
-      spinX: number;
-      spinY: number;
-      spinZ: number;
-      parallax: number;
-      tint: number;
-      phase: number;
-    }
-
-    const relics: Relic[] = [];
-    const relicCount = 16;
-    for (let i = 0; i < relicCount; i++) {
-      const side = i % 2 === 0 ? -1 : 1;
-      const tint = i % 3;
-      const color = tint === 0 ? currPrimary : tint === 1 ? currSecondary : currAccent;
-      const baseX = side * (7.2 + Math.random() * 6.8);
-      const baseY = -12 + (i / relicCount) * 24 + (Math.random() - 0.5) * 2.5;
-      const baseZ = -4 - Math.random() * 26;
-      let obj: THREE.Object3D;
-      let mat: THREE.Material & { color: THREE.Color; opacity: number };
-
-      const kind = i % 4;
-      if (kind === 3) {
-        mat = track(
-          new THREE.LineBasicMaterial({ color: color.clone(), transparent: true, opacity: 0.34 })
-        );
-        obj = new THREE.Line(hexGeo, mat);
-      } else {
-        const geo = kind === 0 ? octGeo : kind === 1 ? icoGeo : torGeo;
-        mat = track(
-          new THREE.MeshBasicMaterial({
-            color: color.clone(),
-            wireframe: kind !== 2,
-            transparent: true,
-            opacity: kind === 2 ? 0.3 : 0.22,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-          })
-        );
-        obj = new THREE.Mesh(geo, mat);
-      }
-      const sc = 0.72 + Math.random() * 1.15;
-      obj.scale.setScalar(sc);
-      obj.position.set(baseX, baseY, baseZ);
-      scene.add(obj);
-
-      relics.push({
-        obj,
-        mat,
-        baseX,
-        baseY,
-        baseZ,
-        spinX: (Math.random() - 0.5) * 0.65,
-        spinY: (Math.random() - 0.5) * 0.85,
-        spinZ: (Math.random() - 0.5) * 0.5,
-        parallax: 0.45 + Math.random() * 0.9,
-        tint,
-        phase: Math.random() * Math.PI * 2,
-      });
-    }
-
-    // 3. 520 Scroll-Velocity Reactive 3D Warp Stars
-    const starCount = 520;
-    const starPos = new Float32Array(starCount * 6);
-    const starCol = new Float32Array(starCount * 6);
-    const starMeta = Array.from({ length: starCount }, () => ({
-      x: (Math.random() - 0.5) * 38,
-      y: (Math.random() - 0.5) * 26,
-      z: -48 + Math.random() * 58,
-      speed: 0.5 + Math.random() * 1.4,
-      tint: Math.floor(Math.random() * 3),
-    }));
-    const starGeo = track(new THREE.BufferGeometry());
-    const starPosAttr = new THREE.BufferAttribute(starPos, 3);
-    const starColAttr = new THREE.BufferAttribute(starCol, 3);
-    starGeo.setAttribute('position', starPosAttr);
-    starGeo.setAttribute('color', starColAttr);
-    const starMat = track(
-      new THREE.LineBasicMaterial({
-        vertexColors: true,
-        transparent: true,
-        opacity: 0.72,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      })
-    );
-    scene.add(new THREE.LineSegments(starGeo, starMat));
-
-    let targetScroll = window.scrollY;
+    // Tiny calm CSS/2D star pinpoints handled lightly by a subtle dot pattern or zero extra draw calls
     let smoothScroll = window.scrollY;
-    let scrollVel = 0;
-    let pointerX = 0;
-    let pointerY = 0;
-    let smoothPx = 0;
-    let smoothPy = 0;
+    let targetScroll = window.scrollY;
+    let mx = 0;
+    let my = 0;
+    let smx = 0;
+    let smy = 0;
     let paused = document.hidden;
 
     const onScroll = () => {
       targetScroll = window.scrollY;
     };
     const onPointer = (e: PointerEvent) => {
-      pointerX = (e.clientX / Math.max(window.innerWidth, 1)) * 2 - 1;
-      pointerY = -(e.clientY / Math.max(window.innerHeight, 1)) * 2 + 1;
+      mx = (e.clientX / Math.max(window.innerWidth, 1)) * 2 - 1;
+      my = -(e.clientY / Math.max(window.innerHeight, 1)) * 2 + 1;
     };
     const onVis = () => {
       paused = document.hidden;
@@ -267,9 +202,8 @@ export function AmbientBackdrop({ theme }: { theme: ReactorTheme }) {
     const onResize = () => {
       const w = container.clientWidth || window.innerWidth;
       const h = container.clientHeight || window.innerHeight;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
+      uniforms.uRes.value.set(w, h);
+      renderer.setSize(Math.max(1, Math.floor(w * 0.65)), Math.max(1, Math.floor(h * 0.65)), false);
     };
 
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -278,7 +212,7 @@ export function AmbientBackdrop({ theme }: { theme: ReactorTheme }) {
     document.addEventListener('visibilitychange', onVis);
 
     const clock = new THREE.Clock();
-    let lastTime = 0;
+    let last = 0;
     let rafId = 0;
 
     const tick = () => {
@@ -286,99 +220,36 @@ export function AmbientBackdrop({ theme }: { theme: ReactorTheme }) {
       if (paused) return;
 
       const t = clock.getElapsedTime();
-      const dt = Math.min(Math.max(t - lastTime, 0.001), 0.05);
-      lastTime = t;
+      const dt = Math.min(Math.max(t - last, 0.001), 0.05);
+      last = t;
 
       const vh = Math.max(window.innerHeight, 1);
-      // Seamless fade-in starting at 0.45vh -> full presence by 0.98vh
-      const visAlpha = Math.min(1, Math.max(0, (window.scrollY - vh * 0.42) / (vh * 0.56)));
-      if (container.style.opacity !== visAlpha.toFixed(3)) {
-        container.style.opacity = visAlpha.toFixed(3);
+      // Fade in cleanly right as Hero Arc-Reactor exits view
+      const vis = Math.min(1, Math.max(0, (window.scrollY - vh * 0.48) / (vh * 0.55)));
+      if (container.style.opacity !== vis.toFixed(3)) {
+        container.style.opacity = vis.toFixed(3);
       }
-      if (visAlpha <= 0.005) return;
+      if (vis <= 0.005) return;
 
-      // Smooth scroll & real-time velocity calculation
-      const prevSmooth = smoothScroll;
-      smoothScroll += (targetScroll - smoothScroll) * (1 - Math.exp(-8.5 * dt));
-      const instantVel = (smoothScroll - prevSmooth) / dt;
-      scrollVel += (Math.min(Math.abs(instantVel) / 1400, 1.8) - scrollVel) * (1 - Math.exp(-9.0 * dt));
-      const scrollNorm = smoothScroll / vh;
+      smoothScroll += (targetScroll - smoothScroll) * (1 - Math.exp(-5.5 * dt));
+      smx += (mx - smx) * (1 - Math.exp(-3.2 * dt));
+      smy += (my - smy) * (1 - Math.exp(-3.2 * dt));
 
-      smoothPx += (pointerX - smoothPx) * (1 - Math.exp(-4.5 * dt));
-      smoothPy += (pointerY - smoothPy) * (1 - Math.exp(-4.5 * dt));
-
-      // Smooth live theme morph
       const pal = PALETTES[themeRef.current];
-      targPrimary.setHex(pal.primary);
-      targSecondary.setHex(pal.secondary);
-      targAccent.setHex(pal.accent);
-      const lerpC = 1 - Math.exp(-3.5 * dt);
-      currPrimary.lerp(targPrimary, lerpC);
-      currSecondary.lerp(targSecondary, lerpC);
-      currAccent.lerp(targAccent, lerpC);
+      targA.setHex(pal.a);
+      targB.setHex(pal.b);
+      targC.setHex(pal.c);
+      const lc = 1 - Math.exp(-3.0 * dt);
+      currA.lerp(targA, lc);
+      currB.lerp(targB, lc);
+      currC.lerp(targC, lc);
 
-      // Update neon floor & ceiling perspective grids
-      gridUniforms.uScroll.value = scrollNorm + t * 0.04;
-      gridUniforms.uColorA.value.copy(currPrimary);
-      gridUniforms.uColorB.value.copy(currSecondary);
-      floorGrid.position.y = -7.0 + Math.sin(t * 0.4) * 0.15;
-      ceilGrid.position.y = 7.0 - Math.sin(t * 0.4) * 0.15;
-
-      // Update 16 floating 3D relics along endless scroll corridor
-      const wrapSpan = 26;
-      for (let i = 0; i < relics.length; i++) {
-        const r = relics[i];
-        const rawY = r.baseY + scrollNorm * 4.8 * r.parallax + Math.sin(t * 0.5 + r.phase) * 0.45;
-        const wrappedY = ((((rawY + wrapSpan / 2) % wrapSpan) + wrapSpan) % wrapSpan) - wrapSpan / 2;
-        r.obj.position.x = r.baseX + smoothPx * -0.55 * r.parallax;
-        r.obj.position.y = wrappedY;
-        r.obj.position.z = r.baseZ + Math.sin(scrollNorm * 0.6 + r.phase) * 2.2;
-        const spinBoost = 1 + scrollVel * 3.8;
-        r.obj.rotation.x += r.spinX * dt * spinBoost;
-        r.obj.rotation.y += r.spinY * dt * spinBoost;
-        r.obj.rotation.z += r.spinZ * dt * spinBoost;
-        r.mat.color.copy(r.tint === 0 ? currPrimary : r.tint === 1 ? currSecondary : currAccent);
-      }
-
-      // Scroll-velocity reactive 3D warp starfield streaks!
-      const pArr = starPosAttr.array as Float32Array;
-      const cArr = starColAttr.array as Float32Array;
-      const starSpeed = 1.6 + scrollVel * 26.0;
-      const streakLen = 0.22 + scrollVel * 3.8;
-      const dir = targetScroll >= prevSmooth - 0.1 ? 1 : -1;
-
-      for (let i = 0; i < starCount; i++) {
-        const s = starMeta[i];
-        s.z += s.speed * dt * starSpeed * dir;
-        if (s.z > 12) s.z = -48;
-        if (s.z < -48) s.z = 12;
-
-        const idx = i * 6;
-        pArr[idx] = s.x;
-        pArr[idx + 1] = s.y;
-        pArr[idx + 2] = s.z;
-        pArr[idx + 3] = s.x;
-        pArr[idx + 4] = s.y;
-        pArr[idx + 5] = s.z - streakLen * dir;
-
-        const c = s.tint === 0 ? currPrimary : s.tint === 1 ? currSecondary : currAccent;
-        cArr[idx] = c.r;
-        cArr[idx + 1] = c.g;
-        cArr[idx + 2] = c.b;
-        cArr[idx + 3] = c.r * 0.05;
-        cArr[idx + 4] = c.g * 0.05;
-        cArr[idx + 5] = c.b * 0.05;
-      }
-      starPosAttr.needsUpdate = true;
-      starColAttr.needsUpdate = true;
-
-      // Subtle cinematic camera banking & FOV breathe on fast scroll!
-      camera.fov = 58 + scrollVel * 11;
-      camera.updateProjectionMatrix();
-      camera.position.x = smoothPx * 0.9;
-      camera.position.y = smoothPy * 0.55;
-      camera.rotation.z = -smoothPx * 0.025;
-      camera.lookAt(smoothPx * 0.2, smoothPy * 0.15, -18);
+      uniforms.uTime.value = t;
+      uniforms.uScroll.value = smoothScroll / vh;
+      uniforms.uMouse.value.set(smx, smy);
+      uniforms.uColorA.value.copy(currA);
+      uniforms.uColorB.value.copy(currB);
+      uniforms.uColorC.value.copy(currC);
 
       renderer.render(scene, camera);
     };
@@ -391,7 +262,8 @@ export function AmbientBackdrop({ theme }: { theme: ReactorTheme }) {
       window.removeEventListener('pointermove', onPointer);
       window.removeEventListener('resize', onResize);
       document.removeEventListener('visibilitychange', onVis);
-      disposables.forEach((d) => d.dispose());
+      geo.dispose();
+      mat.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
@@ -403,18 +275,17 @@ export function AmbientBackdrop({ theme }: { theme: ReactorTheme }) {
 
   return (
     <div
-      ref={wrapRef}
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
       aria-hidden="true"
       style={{
-        background: `radial-gradient(640px circle at 12% 24%, ${pal.orbA}, transparent 68%), radial-gradient(680px circle at 88% 74%, ${pal.orbB}, transparent 68%)`,
+        background: `radial-gradient(640px circle at 14% 22%, ${pal.cssA}, transparent 68%), radial-gradient(660px circle at 86% 78%, ${pal.cssB}, transparent 68%)`,
       }}
     >
       {!fallback && (
         <div
           ref={mountRef}
           className="h-full w-full"
-          style={{ opacity: 0, transition: 'opacity 180ms linear' }}
+          style={{ opacity: 0, transition: 'opacity 280ms ease' }}
         />
       )}
     </div>

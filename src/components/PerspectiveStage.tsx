@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+﻿import { useRef, type ReactNode } from 'react';
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 
 interface PerspectiveStageProps {
@@ -15,25 +15,25 @@ export function PerspectiveStage({ children, className = '' }: PerspectiveStageP
     offset: ['start end', 'end start'],
   });
 
-  // Reversible 3D camera fly-in & depart — wide flat reading plateau [0.16..0.84] so tall sections stay razor-crisp!
-  const rotateX = useTransform(scrollYProgress, [0, 0.16, 0.84, 1], [11, 0, 0, -7]);
-  const scale = useTransform(scrollYProgress, [0, 0.16, 0.84, 1], [0.92, 1, 1, 0.95]);
-  const y = useTransform(scrollYProgress, [0, 0.16, 0.84, 1], [54, 0, 0, -28]);
-  const opacity = useTransform(scrollYProgress, [0, 0.13, 0.87, 1], [0.22, 1, 1, 0.62]);
+  // Refined Swiss-watch smoked-glass depth glide — luxurious & subtle, zero dizzy tilt!
+  const rotateX = useTransform(scrollYProgress, [0, 0.14, 0.86, 1], [3.5, 0, 0, -2]);
+  const scale = useTransform(scrollYProgress, [0, 0.14, 0.86, 1], [0.97, 1, 1, 0.99]);
+  const y = useTransform(scrollYProgress, [0, 0.14, 0.86, 1], [34, 0, 0, -14]);
+  const opacity = useTransform(scrollYProgress, [0, 0.12, 0.88, 1], [0.35, 1, 1, 0.82]);
 
   if (reduced) {
     return <div className={className}>{children}</div>;
   }
 
   return (
-    <div ref={ref} style={{ perspective: '1300px' }} className={className}>
+    <div ref={ref} style={{ perspective: '1600px' }} className={className}>
       <motion.div
         style={{
           rotateX,
           scale,
           y,
           opacity,
-          transformOrigin: '50% 50%',
+          transformOrigin: '50% 45%',
           willChange: 'transform, opacity',
         }}
       >
