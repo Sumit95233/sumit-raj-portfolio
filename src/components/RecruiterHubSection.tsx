@@ -13,7 +13,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { PROFILE, PROJECTS, type ProjectItem } from '../data/portfolioData';
-import { SpotlightCard } from './SpotlightCard';
+
 
 type RoleKey = 'ai' | 'data' | 'fullstack';
 
@@ -122,8 +122,8 @@ export function RecruiterHubSection({
     .filter((p): p is ProjectItem => Boolean(p));
 
   return (
-    <section id="recruiter" className="relative overflow-hidden py-20 sm:py-28">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+    <section id="recruiter" className="relative overflow-hidden bg-[#020804] py-24 sm:py-28">
+      <div className="mx-auto max-w-[1380px] px-4 sm:px-6">
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -132,12 +132,12 @@ export function RecruiterHubSection({
           className="mb-10 flex flex-col justify-between gap-5 lg:flex-row lg:items-end"
         >
           <div>
-            <div className="mb-3 inline-flex items-center gap-2 font-mono-tech text-xs tracking-[0.22em] text-[var(--theme-primary)]">
+            <div className="mb-3 inline-flex items-center gap-2 font-mono-tech text-xs tracking-[0.22em] text-[#72FF24]">
               <span>06 //</span>
               <span>FOR RECRUITERS</span>
             </div>
             <h2 className="font-display text-3xl font-bold tracking-tight text-[#F4F8FF] sm:text-5xl">
-              Shortlist in <span className="text-futuristic">10 seconds</span>.
+              Shortlist in <span className="text-[#72FF24]">10 seconds</span>.
             </h2>
           </div>
           <p className="max-w-md text-sm leading-relaxed text-slate-400">
@@ -148,7 +148,7 @@ export function RecruiterHubSection({
 
         <div className="grid gap-6 lg:grid-cols-12">
           {/* LEFT: Clean Role-Fit Selector */}
-          <SpotlightCard accent="cyan" tilt={false} className="flex flex-col p-6 lg:col-span-7">
+          <div className="bento-card flex flex-col rounded-[1.75rem] p-6 sm:p-8 lg:col-span-7">
             <div className="mb-5 flex flex-wrap gap-2">
               {ROLE_LENSES.map((l) => {
                 const Icon = l.icon;
@@ -161,13 +161,13 @@ export function RecruiterHubSection({
                     className={`relative inline-flex items-center gap-2 rounded-full px-4 py-2 font-mono-tech text-[11px] font-semibold transition cursor-pointer ${
                       active
                         ? 'text-[#03050A]'
-                        : 'border border-white/15 bg-white/[0.04] text-slate-300 hover:border-[var(--theme-primary)]/45 hover:text-white'
+                        : 'border border-white/15 bg-white/[0.04] text-slate-300 hover:border-[#72FF24]/45 hover:text-white'
                     }`}
                   >
                     {active && (
                       <motion.span
                         layoutId="role-lens-pill"
-                        className="theme-glow-btn absolute inset-0 rounded-full"
+                        className="bg-[#6BFF24] text-[#021206] absolute inset-0 rounded-full"
                         transition={{ type: 'spring', stiffness: 400, damping: 32 }}
                       />
                     )}
@@ -189,7 +189,7 @@ export function RecruiterHubSection({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-display text-2xl font-bold text-white">{lens.shortTitle}</h3>
-                  <span className="inline-flex items-center gap-1 rounded-full border border-[#10B981]/40 bg-[#10B981]/10 px-2.5 py-0.5 font-mono-tech text-[10px] font-semibold text-[#10B981]">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#6BFF24]/40 bg-[#6BFF24]/10 px-2.5 py-0.5 font-mono-tech text-[10px] font-semibold text-[#72FF24]">
                     <CheckCircle2 className="h-3 w-3" /> STRONG MATCH
                   </span>
                 </div>
@@ -200,9 +200,9 @@ export function RecruiterHubSection({
                   {lens.proof.map((item) => (
                     <div
                       key={item.label}
-                      className="rounded-2xl border border-white/10 bg-[#040814]/80 px-3 py-3 text-center"
+                      className="rounded-2xl border border-white/10 bg-[#020703] px-3 py-3 text-center"
                     >
-                      <div className="font-display text-lg font-bold text-[var(--theme-primary)] sm:text-xl">
+                      <div className="font-display text-lg font-bold text-[#72FF24] sm:text-xl">
                         {item.value}
                       </div>
                       <div className="mt-0.5 font-mono-tech text-[9px] uppercase tracking-wider text-slate-400">
@@ -222,17 +222,17 @@ export function RecruiterHubSection({
                         key={p.id}
                         type="button"
                         onClick={() => onSelectProject(p)}
-                        className="group flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-left transition hover:border-[var(--theme-primary)]/50 hover:bg-white/[0.06] cursor-pointer"
+                        className="group flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-left transition hover:border-[#72FF24]/50 hover:bg-white/[0.06] cursor-pointer"
                       >
                         <div className="min-w-0">
-                          <div className="truncate font-display text-xs font-bold text-white group-hover:text-[var(--theme-primary)]">
+                          <div className="truncate font-display text-xs font-bold text-white group-hover:text-[#72FF24]">
                             {p.name}
                           </div>
                           <div className="truncate font-mono-tech text-[9px] text-slate-500">
                             {p.metrics[0]?.value} {p.metrics[0]?.label}
                           </div>
                         </div>
-                        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-500 group-hover:text-[var(--theme-primary)]" />
+                        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-500 group-hover:text-[#72FF24]" />
                       </button>
                     ))}
                   </div>
@@ -253,7 +253,7 @@ export function RecruiterHubSection({
                   <button
                     type="button"
                     onClick={() => onCopy(lens.copyPitch, `${lens.label} summary copied!`)}
-                    className="theme-glow-btn inline-flex items-center gap-2 rounded-full px-5 py-2 text-xs font-bold text-[#03050A] transition hover:scale-[1.03] cursor-pointer"
+                    className="bg-[#6BFF24] text-[#021206] inline-flex items-center gap-2 rounded-full px-5 py-2 text-xs font-bold text-[#03050A] transition hover:scale-[1.03] cursor-pointer"
                   >
                     <Copy className="h-3.5 w-3.5" />
                     Copy Role Summary
@@ -261,7 +261,7 @@ export function RecruiterHubSection({
                   <button
                     type="button"
                     onClick={onPrintResume}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-slate-200 transition hover:border-[var(--theme-primary)]/50 hover:text-[var(--theme-primary)] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-slate-200 transition hover:border-[#72FF24]/50 hover:text-[#72FF24] cursor-pointer"
                   >
                     <FileDown className="h-3.5 w-3.5" />
                     Save Resume PDF
@@ -269,11 +269,11 @@ export function RecruiterHubSection({
                 </div>
               </motion.div>
             </AnimatePresence>
-          </SpotlightCard>
+          </div>
 
           {/* RIGHT: Friendly 1-Click Recruiter Snapshot & FAQ */}
-          <SpotlightCard accent="violet" tilt={false} className="flex flex-col p-6 lg:col-span-5">
-            <div className="mb-1 flex items-center gap-2 font-mono-tech text-[11px] uppercase tracking-[0.2em] text-[var(--theme-secondary)]">
+          <div className="bento-card flex flex-col rounded-[1.75rem] p-6 sm:p-8 lg:col-span-5">
+            <div className="mb-1 flex items-center gap-2 font-mono-tech text-[11px] uppercase tracking-[0.2em] text-[#22C55E]">
               <Sparkles className="h-3.5 w-3.5" />
               <span>Quick Answers</span>
             </div>
@@ -290,7 +290,7 @@ export function RecruiterHubSection({
                     key={item.q}
                     className={`overflow-hidden rounded-2xl border transition ${
                       isOpen
-                        ? 'border-[var(--theme-primary)]/40 bg-white/[0.045]'
+                        ? 'border-[#72FF24]/40 bg-white/[0.045]'
                         : 'border-white/10 bg-white/[0.02] hover:border-white/20'
                     }`}
                   >
@@ -303,7 +303,7 @@ export function RecruiterHubSection({
                       <span>{item.q}</span>
                       <ChevronDown
                         className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${
-                          isOpen ? 'rotate-180 text-[var(--theme-primary)]' : ''
+                          isOpen ? 'rotate-180 text-[#72FF24]' : ''
                         }`}
                       />
                     </button>
@@ -330,7 +330,7 @@ export function RecruiterHubSection({
             <div className="mt-5 flex flex-wrap gap-2 border-t border-white/10 pt-4">
               <a
                 href={`mailto:${PROFILE.email}`}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#03050A] transition hover:bg-[var(--theme-primary)]"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#03050A] transition hover:bg-[#72FF24]"
               >
                 <Mail className="h-3.5 w-3.5" />
                 Email Directly
@@ -339,13 +339,13 @@ export function RecruiterHubSection({
                 href={PROFILE.whatsappHref}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-[#10B981]/45 bg-[#10B981]/12 px-4 py-2 text-xs font-semibold text-[#10B981] transition hover:bg-[#10B981]/20"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-[#6BFF24]/45 bg-[#6BFF24]/12 px-4 py-2 text-xs font-semibold text-[#72FF24] transition hover:bg-[#6BFF24]/20"
               >
                 WhatsApp
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </a>
             </div>
-          </SpotlightCard>
+          </div>
         </div>
       </div>
     </section>
