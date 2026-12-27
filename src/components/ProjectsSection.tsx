@@ -38,7 +38,7 @@ export function ProjectsSection({ onSelectProject }: ProjectsSectionProps) {
     <section id="projects" className="relative overflow-hidden py-20 sm:py-28">
       {/* Subtle section background glow */}
       <div
-        className="pointer-events-none absolute right-0 top-1/3 h-96 w-96 rounded-full bg-[#7C3AED]/12 blur-[120px]"
+        className="pointer-events-none absolute right-0 top-1/3 h-[520px] w-[520px] rounded-full" style={{ background: "radial-gradient(circle, rgba(124,58,237,0.14), transparent 68%)" }}
         aria-hidden="true"
       />
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
@@ -97,10 +97,12 @@ export function ProjectsSection({ onSelectProject }: ProjectsSectionProps) {
                 <motion.div
                   key={project.id}
                   layout
-                  initial={{ opacity: 0, y: 24 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0, y: 34, rotateX: 14, scale: 0.95 }}
+                  whileInView={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
+                  viewport={{ once: true, amount: 0.08 }}
                   exit={{ opacity: 0, scale: 0.96 }}
-                  transition={{ duration: 0.4, delay: idx * 0.05 }}
+                  style={{ transformPerspective: 1000 }}
+                  transition={{ duration: 0.55, delay: idx * 0.06, ease: [0.16, 1, 0.3, 1] }}
                 >
                   <SpotlightCard accent={project.accent} className="group flex h-full flex-col">
                     <ProjectVisual project={project} />
