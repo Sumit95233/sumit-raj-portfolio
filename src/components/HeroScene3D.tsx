@@ -575,8 +575,28 @@ export function HeroScene3D({ theme, onWarpChange, paused: externalPaused = fals
     const isInteractive = (el: EventTarget | null) =>
       (el as HTMLElement | null)?.closest?.('a, button, input, textarea, [role="dialog"]');
 
+    // Exact 3D -> 2D screen-space center hit-test for the spinning reactor core
+    const projCenter = new THREE.Vector3();
+    const projEdge = new THREE.Vector3();
+    const isInsideReactorCore = (clientX: number, clientY: number) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return false;
+      reactor.getWorldPosition(projCenter);
+      projEdge.copy(projCenter);
+      projEdge.x += 1.35 * reactor.scale.x;
+      projCenter.project(camera);
+      projEdge.project(camera);
+      const cx = rect.left + (projCenter.x * 0.5 + 0.5) * rect.width;
+      const cy = rect.top + (-projCenter.y * 0.5 + 0.5) * rect.height;
+      const ex = rect.left + (projEdge.x * 0.5 + 0.5) * rect.width;
+      const ey = rect.top + (-projEdge.y * 0.5 + 0.5) * rect.height;
+      const hitRadius = THREE.MathUtils.clamp(Math.hypot(ex - cx, ey - cy), 56, 132);
+      return Math.hypot(clientX - cx, clientY - cy) <= hitRadius;
+    };
+
     const onPointerDown = (e: PointerEvent) => {
       if (externalPausedRef.current || isInteractive(e.target) || window.scrollY > window.innerHeight * 0.85) return;
+      if (!isInsideReactorCore(e.clientX, e.clientY)) return;
       warpTarget = 1;
       waveLife = 1.0;
       warpCallbackRef.current?.(true);

@@ -292,7 +292,7 @@ export function HeroSection({ onCopy, reactorTheme, introReady = true }: HeroSec
             href="#about"
             className="inline-flex items-center gap-1.5 font-mono-tech text-[10px] tracking-widest text-slate-400 transition hover:text-[#00F0FF]"
           >
-            <span>{warping ? 'HYPERSPACE WARP ENGAGED' : 'SCROLL TO EXPLORE \u00b7 HOLD MOUSE FOR WARP'}</span>
+            <span>{warping ? 'HYPERSPACE WARP ENGAGED' : 'SCROLL TO EXPLORE \u00b7 CLICK CORE FOR WARP'}</span>
             <ChevronDown className="h-3.5 w-3.5 animate-bounce" />
           </a>
 
