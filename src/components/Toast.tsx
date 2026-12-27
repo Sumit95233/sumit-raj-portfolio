@@ -18,8 +18,8 @@ export function Toast({ message }: ToastProps) {
           role="status"
           aria-live="polite"
         >
-          <div className="bento-card flex items-center gap-2.5 rounded-full border-[#72FF24]/45 px-5 py-2.5 text-sm font-medium text-[#ECF2FF] shadow-[0_0_32px_rgba(0,240,255,0.28)]">
-            <CheckCircle2 className="h-4 w-4 text-[#6BFF24]" />
+          <div className="glass-panel-strong flex items-center gap-2.5 rounded-full border-[#00F0FF]/45 px-5 py-2.5 text-sm font-medium text-[#ECF2FF] shadow-[0_0_32px_rgba(0,240,255,0.28)]">
+            <CheckCircle2 className="h-4 w-4 text-[#10B981]" />
             <span>{message}</span>
           </div>
         </motion.div>

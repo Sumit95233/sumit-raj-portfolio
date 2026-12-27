@@ -28,12 +28,12 @@ export const GITHUB_CONTRIBUTIONS = rawData as ContributionsPayload;
 type CameraPreset = 'iso' | 'peak' | 'top';
 
 function getTowerColor(count: number): number {
-  if (count === 0) return 0x0a1c10;
-  if (count <= 5) return 0x0d4f22;
-  if (count <= 15) return 0x16a34a;
-  if (count <= 40) return 0x38d840;
-  if (count <= 85) return 0x72ff24;
-  return 0xd6ff99;
+  if (count === 0) return 0x162238;
+  if (count <= 5) return 0x0891b2;
+  if (count <= 15) return 0x00f0ff;
+  if (count <= 40) return 0x8b5cf6;
+  if (count <= 85) return 0xff6b35;
+  return 0xffd166;
 }
 
 export function ContributionSkyline3D() {
@@ -103,19 +103,19 @@ export function ContributionSkyline3D() {
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x020804, 0.018);
+    scene.fog = new THREE.FogExp2(0x040711, 0.018);
 
     const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 120);
 
     // Lighting
-    scene.add(new THREE.AmbientLight(0x133820, 1.3));
-    const dir1 = new THREE.DirectionalLight(0x16a34a, 2.0);
+    scene.add(new THREE.AmbientLight(0x334155, 1.3));
+    const dir1 = new THREE.DirectionalLight(0x00f0ff, 2.0);
     dir1.position.set(14, 22, 12);
     scene.add(dir1);
-    const dir2 = new THREE.DirectionalLight(0x72ff24, 1.8);
+    const dir2 = new THREE.DirectionalLight(0xff6b35, 1.8);
     dir2.position.set(-12, 14, -10);
     scene.add(dir2);
-    const rim = new THREE.PointLight(0x38d840, 18, 30);
+    const rim = new THREE.PointLight(0x8b5cf6, 18, 30);
     rim.position.set(10, 6, 4);
     scene.add(rim);
 
@@ -127,7 +127,7 @@ export function ContributionSkyline3D() {
 
     const plateGeo = new THREE.BoxGeometry(plateW, 0.24, plateD);
     const plateMat = new THREE.MeshStandardMaterial({
-      color: 0x041008,
+      color: 0x060b18,
       metalness: 0.72,
       roughness: 0.28,
     });
@@ -136,7 +136,7 @@ export function ContributionSkyline3D() {
     scene.add(plate);
 
     const plateEdgeGeo = new THREE.EdgesGeometry(plateGeo);
-    const plateEdgeMat = new THREE.LineBasicMaterial({ color: 0x16a34a, transparent: true, opacity: 0.5 });
+    const plateEdgeMat = new THREE.LineBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.5 });
     const plateEdges = new THREE.LineSegments(plateEdgeGeo, plateEdgeMat);
     plateEdges.position.y = -0.12;
     scene.add(plateEdges);
@@ -374,11 +374,11 @@ export function ContributionSkyline3D() {
   }
 
   return (
-    <div className="bento-card relative overflow-hidden rounded-3xl border-white/10">
+    <div className="glass-panel-strong relative overflow-hidden rounded-3xl border-white/10">
       {/* Top toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-3.5">
         <div className="flex items-center gap-2.5 text-xs font-mono-tech text-slate-300">
-          <span className="h-2 w-2 rounded-full bg-[#6BFF24] shadow-[0_0_10px_#6BFF24]" />
+          <span className="h-2 w-2 rounded-full bg-[#10B981] shadow-[0_0_10px_#10B981]" />
           <span>3D CONTRIBUTION SKYLINE</span>
           <span className="hidden text-slate-500 sm:inline">
             {'\u00b7'} Drag to orbit 360° {'\u00b7'} Hover towers
@@ -396,7 +396,7 @@ export function ContributionSkyline3D() {
               onClick={() => applyPreset(key)}
               className={`rounded-full px-3 py-1 text-[11px] font-mono-tech transition-all cursor-pointer ${
                 activePreset === key
-                  ? 'border border-[#6BFF24]/55 bg-[#6BFF24]/15 text-[#6BFF24] shadow-[0_0_14px_rgba(0,240,255,0.2)]'
+                  ? 'border border-[#00F0FF]/55 bg-[#00F0FF]/15 text-[#00F0FF] shadow-[0_0_14px_rgba(0,240,255,0.2)]'
                   : 'border border-white/10 bg-white/5 text-slate-400 hover:border-white/25 hover:text-white'
               }`}
             >
@@ -412,7 +412,7 @@ export function ContributionSkyline3D() {
 
         {hovered && (
           <div
-            className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full rounded-xl border border-[#6BFF24]/45 bg-[#050914]/95 px-3 py-2 text-xs shadow-[0_0_24px_rgba(0,240,255,0.25)] backdrop-blur-md"
+            className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full rounded-xl border border-[#00F0FF]/45 bg-[#050914]/95 px-3 py-2 text-xs shadow-[0_0_24px_rgba(0,240,255,0.25)] backdrop-blur-md"
             style={{
               left: Math.max(76, Math.min(hovered.x, 700)),
               top: Math.max(52, hovered.y - 12),
@@ -421,7 +421,7 @@ export function ContributionSkyline3D() {
             <div className="font-mono-tech text-[10px] text-slate-400">{hovered.date}</div>
             <div className="font-display text-sm font-bold text-[#ECF2FF]">
               {hovered.count}{' '}
-              <span className="font-normal text-[#6BFF24]">
+              <span className="font-normal text-[#00F0FF]">
                 {hovered.count === 1 ? 'contribution' : 'contributions'}
               </span>
             </div>
@@ -431,12 +431,12 @@ export function ContributionSkyline3D() {
         {/* Color legend */}
         <div className="pointer-events-none absolute bottom-3 left-4 flex items-center gap-2 rounded-full border border-white/10 bg-[#040711]/80 px-3 py-1 text-[10px] font-mono-tech text-slate-400 backdrop-blur-md">
           <span>Low</span>
-          <span className="h-2.5 w-2.5 rounded-[2px] bg-[#0a1c10] border border-white/10" />
-          <span className="h-2.5 w-2.5 rounded-[2px] bg-[#0d4f22]" />
-          <span className="h-2.5 w-2.5 rounded-[2px] bg-[#16a34a]" />
-          <span className="h-2.5 w-2.5 rounded-[2px] bg-[#38d840]" />
-          <span className="h-2.5 w-2.5 rounded-[2px] bg-[#72ff24]" />
-          <span className="h-2.5 w-2.5 rounded-[2px] bg-[#d6ff99]" />
+          <span className="h-2.5 w-2.5 rounded-[2px] bg-[#0f172a] border border-white/10" />
+          <span className="h-2.5 w-2.5 rounded-[2px] bg-[#0891b2]" />
+          <span className="h-2.5 w-2.5 rounded-[2px] bg-[#00f0ff]" />
+          <span className="h-2.5 w-2.5 rounded-[2px] bg-[#8b5cf6]" />
+          <span className="h-2.5 w-2.5 rounded-[2px] bg-[#ff6b35]" />
+          <span className="h-2.5 w-2.5 rounded-[2px] bg-[#ffd166]" />
           <span>Peak (112)</span>
         </div>
 

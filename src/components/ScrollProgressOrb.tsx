@@ -32,7 +32,7 @@ export function ScrollProgressOrb() {
           transition={{ duration: 0.22 }}
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          className="screen-only group fixed bottom-6 right-5 z-50 flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-[#030A05]/90 shadow-[0_0_28px_rgba(107, 255, 36,0.22)] backdrop-blur-md transition hover:scale-105 cursor-pointer"
+          className="screen-only group fixed bottom-6 right-5 z-50 flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-[#050814]/90 shadow-[0_0_28px_rgba(var(--theme-primary-rgb),0.22)] backdrop-blur-md transition hover:scale-105 cursor-pointer"
           aria-label="Scroll back to top"
           title={`Back to top (${Math.round(progress * 100)}%)`}
         >
@@ -43,14 +43,14 @@ export function ScrollProgressOrb() {
               cy="24"
               r={r}
               fill="none"
-              stroke="#72FF24"
+              stroke="var(--theme-primary)"
               strokeWidth="2.5"
               strokeLinecap="round"
               strokeDasharray={circ}
               strokeDashoffset={offset}
             />
           </svg>
-          <ArrowUp className="h-4 w-4 text-slate-200 transition group-hover:-translate-y-0.5 group-hover:text-[#72FF24]" />
+          <ArrowUp className="h-4 w-4 text-slate-200 transition group-hover:-translate-y-0.5 group-hover:text-[var(--theme-primary)]" />
         </motion.button>
       )}
     </AnimatePresence>
