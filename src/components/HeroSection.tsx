@@ -19,6 +19,7 @@ import { ScrambleText } from './ScrambleText';
 interface HeroSectionProps {
   onCopy: (text: string, label: string) => void;
   reactorTheme: ReactorTheme;
+  introReady?: boolean;
 }
 
 const LOG_ACCENT = {
@@ -28,7 +29,7 @@ const LOG_ACCENT = {
   ember: 'text-[#FF8B5E]',
 };
 
-export function HeroSection({ onCopy, reactorTheme }: HeroSectionProps) {
+export function HeroSection({ onCopy, reactorTheme, introReady = true }: HeroSectionProps) {
   const [roleIdx, setRoleIdx] = useState(0);
   const [logIdx, setLogIdx] = useState(0);
   const [warping, setWarping] = useState(false);
@@ -61,7 +62,7 @@ export function HeroSection({ onCopy, reactorTheme }: HeroSectionProps) {
       className="relative flex min-h-screen w-full flex-col justify-between overflow-hidden pt-24 pb-8 sm:pt-28"
     >
       {/* Interactive 3D WebGL Quantum Core */}
-      <HeroScene3D theme={reactorTheme} onWarpChange={setWarping} />
+      <HeroScene3D theme={reactorTheme} onWarpChange={setWarping} paused={!introReady} />
 
       {/* Atmospheric contrast & grid scrim */}
       <div className="pointer-events-none absolute inset-0 cyber-grid opacity-50" aria-hidden="true" /><div className="cinema-vignette pointer-events-none absolute inset-0" style={{ background: "radial-gradient(ellipse at center, transparent 48%, rgba(2,4,10,0.72) 100%)" }} aria-hidden="true" />
@@ -79,7 +80,7 @@ export function HeroSection({ onCopy, reactorTheme }: HeroSectionProps) {
           {/* Status badge */}
           <motion.div
             initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
+            animate={introReady ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
             transition={{ duration: 0.55 }}
             className="mb-6 inline-flex flex-wrap items-center gap-2.5 rounded-2xl border border-[#00F0FF]/30 bg-[#06101F]/85 px-4 py-1.5 backdrop-blur-md sm:rounded-full"
           >
@@ -99,7 +100,7 @@ export function HeroSection({ onCopy, reactorTheme }: HeroSectionProps) {
           {/* Monumental display title */}
           <motion.h1
             initial={{ opacity: 0, y: 22 }}
-            animate={{ opacity: 1, y: 0 }}
+            animate={introReady ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
             transition={{ duration: 0.65, delay: 0.06 }}
             className="font-display text-[3.25rem] font-bold leading-[0.95] tracking-[-0.04em] sm:text-7xl lg:text-[5.5rem]"
           >
@@ -111,7 +112,7 @@ export function HeroSection({ onCopy, reactorTheme }: HeroSectionProps) {
           {/* Animated role cycler */}
           <motion.div
             initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
+            animate={introReady ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
             transition={{ duration: 0.65, delay: 0.14 }}
             className="mt-4 flex h-9 items-center gap-2.5 overflow-hidden sm:h-11"
           >
@@ -133,7 +134,7 @@ export function HeroSection({ onCopy, reactorTheme }: HeroSectionProps) {
           {/* Executive value statement */}
           <motion.p
             initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
+            animate={introReady ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
             transition={{ duration: 0.65, delay: 0.22 }}
             className="mt-5 max-w-xl rounded-xl bg-[#03050A]/35 text-[15px] leading-relaxed text-slate-200 sm:bg-transparent sm:text-base sm:text-slate-300/90"
           >
@@ -143,7 +144,7 @@ export function HeroSection({ onCopy, reactorTheme }: HeroSectionProps) {
           {/* Action Dock */}
           <motion.div
             initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
+            animate={introReady ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
             transition={{ duration: 0.65, delay: 0.3 }}
             className="mt-7 flex flex-wrap items-center gap-3"
           >
@@ -185,7 +186,7 @@ export function HeroSection({ onCopy, reactorTheme }: HeroSectionProps) {
           {/* Direct recruiter contact quick-copy pills */}
           <motion.div
             initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
+            animate={introReady ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
             transition={{ duration: 0.65, delay: 0.36 }}
             className="mt-4 flex flex-wrap items-center gap-2.5"
           >
@@ -215,7 +216,7 @@ export function HeroSection({ onCopy, reactorTheme }: HeroSectionProps) {
           {/* Live zsh build log terminal */}
           <motion.div
             initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
+            animate={introReady ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
             transition={{ duration: 0.7, delay: 0.44 }}
             className="glass-panel mt-6 max-w-xl rounded-2xl p-3.5 sm:mt-7 sm:p-4"
           >
@@ -266,7 +267,7 @@ export function HeroSection({ onCopy, reactorTheme }: HeroSectionProps) {
       {/* Bottom KPI Telemetry Strip */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
+        animate={introReady ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
         transition={{ duration: 0.7, delay: 0.54 }}
         className="relative z-10 mx-auto mt-8 w-full max-w-6xl px-4 sm:mt-10 sm:px-6"
       >

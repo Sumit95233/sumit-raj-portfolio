@@ -24,6 +24,8 @@ import type { ProjectItem } from './data/portfolioData';
 
 export default function App() {
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
+  const [introReady, setIntroReady] = useState(false);
+  const [introDone, setIntroDone] = useState(false);
   const [reactorTheme, setReactorTheme] = useState<ReactorTheme>('cyan');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
@@ -84,9 +86,9 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (selectedProject) lenisRef.current?.stop();
+    if (selectedProject || !introReady) lenisRef.current?.stop();
     else lenisRef.current?.start();
-  }, [selectedProject]);
+  }, [selectedProject, introReady]);
 
   // Zero-re-render GPU ambient pointer glow
   useEffect(() => {
@@ -146,7 +148,13 @@ export default function App() {
 
   return (
     <div data-theme={reactorTheme} className="relative min-h-screen bg-[var(--bg-void)] text-[#ECF2FF]">
-      <BootPreloader />
+      {!introDone && (
+        <BootPreloader
+          theme={reactorTheme}
+          onReveal={() => setIntroReady(true)}
+          onComplete={() => setIntroDone(true)}
+        />
+      )}
 
       <div className="screen-only relative">
         <motion.div
@@ -182,6 +190,7 @@ export default function App() {
           <HeroSection
             onCopy={handleCopy}
             reactorTheme={reactorTheme}
+            introReady={introReady}
           />
           <MarqueeTicker />
           <PerspectiveStage>

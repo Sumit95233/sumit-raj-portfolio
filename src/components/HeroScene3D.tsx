@@ -102,12 +102,14 @@ const PULSE_ARC_FRAG = /* glsl */ `
 interface HeroScene3DProps {
   theme: ReactorTheme;
   onWarpChange?: (warping: boolean) => void;
+  paused?: boolean;
 }
 
-export function HeroScene3D({ theme, onWarpChange }: HeroScene3DProps) {
+export function HeroScene3D({ theme, onWarpChange, paused: externalPaused = false }: HeroScene3DProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const themeRef = useRef<ReactorTheme>(theme);
   const warpCallbackRef = useRef(onWarpChange);
+  const externalPausedRef = useRef(externalPaused);
   const [fallback, setFallback] = useState(false);
 
   useEffect(() => {
@@ -117,6 +119,10 @@ export function HeroScene3D({ theme, onWarpChange }: HeroScene3DProps) {
   useEffect(() => {
     warpCallbackRef.current = onWarpChange;
   }, [onWarpChange]);
+
+  useEffect(() => {
+    externalPausedRef.current = externalPaused;
+  }, [externalPaused]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -570,7 +576,7 @@ export function HeroScene3D({ theme, onWarpChange }: HeroScene3DProps) {
       (el as HTMLElement | null)?.closest?.('a, button, input, textarea, [role="dialog"]');
 
     const onPointerDown = (e: PointerEvent) => {
-      if (isInteractive(e.target) || window.scrollY > window.innerHeight * 0.85) return;
+      if (externalPausedRef.current || isInteractive(e.target) || window.scrollY > window.innerHeight * 0.85) return;
       warpTarget = 1;
       waveLife = 1.0;
       warpCallbackRef.current?.(true);
@@ -616,10 +622,13 @@ export function HeroScene3D({ theme, onWarpChange }: HeroScene3DProps) {
     document.addEventListener('visibilitychange', onVisibility);
     const clock = new THREE.Clock();
     let lastTime = 0;
+    let warmedUp = false;
 
     const animate = () => {
       rafId = requestAnimationFrame(animate);
       if (paused || scrollFactor > 1.08) return;
+      if (externalPausedRef.current && warmedUp) return;
+      warmedUp = true;
 
       const t = clock.getElapsedTime();
       const dt = Math.min(t - lastTime, 0.05);
